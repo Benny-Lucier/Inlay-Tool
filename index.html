@@ -112,7 +112,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <div id="work">
 <div id="ui">
 <details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Model</summary><div class="body"><label class="row wide"><input type="file" id="stl" accept=".stl"></label><label class="row"><span>Print scale (%)</span><input type="number" id="printScale" value="100" step="any" min="0.1"></label><p class="hint">The size you print at, applied as the model loads. 1:200 export at 175%: 175. Fusion file that came in ×10: 17.5. Then print every part at 100%.</p><div id="printSize" class="hint"></div><div class="btns"><button class="btn" id="demo">Load demo rocket</button><button class="btn" id="zup">Rotate to Z-up</button></div></div></details>
-<details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17L17 3l4 4L7 21z"/></svg>Scale calibration</summary><div class="body"><label class="row"><span>Real distance between points (mm)</span><input type="number" id="realDist" value="1000"></label><p class="hint">Press Calibrate, then double-click two points on the model.</p><div class="btns"><button class="btn" id="calib">Calibrate: pick 2 points</button></div></div></details>
+<details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17L17 3l4 4L7 21z"/></svg>Scale calibration</summary><div class="body"><label class="row"><span>Real distance (mm, full-size rocket)</span><input type="number" id="realDist" value="1000"></label><label class="row"><span>Pick</span><select id="measPick"><option value="point">Points</option><option value="face">Flat faces</option></select></label><label class="check"><input type="checkbox" id="measSnap" checked> Snap to corners and edges</label><label class="check"><input type="checkbox" id="measAxis"> Measure along the rocket axis only</label><p class="hint">Press Calibrate, then double-click two spots. Ctrl+double-click picks a flat face; two parallel faces measure plane to plane. Alt+double-click skips snapping for that click.</p><div class="btns"><button class="btn" id="calib">Calibrate: pick 2</button></div><div id="measOut" class="hint"></div></div></details>
 <details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Decals</summary><div class="body"><select id="decalList" size="5"></select><div class="btns"><button class="btn" id="delDecal">Remove selected</button></div></div></details>
 <details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg>Placement</summary><div class="body"><label class="row"><span>Size from</span><select id="sizeMode"><option value="width">Real width</option><option value="native">File DPI</option></select></label><label class="row"><span>Real-world width (mm)</span><input type="number" id="realWidth" value="300"></label><label class="row"><span>DPI (Inkscape 96, AI 72)</span><input type="number" id="dpi" value="96"></label><label class="row"><span>Placement mode</span><select id="mode"><option value="cyl">Wrap on tube</option><option value="flat">Flat face</option></select></label><label class="row"><span>Angle around tube (°)</span><input type="number" id="ang" value="0" step="any"></label><label class="row"><span>Height along tube (mm)</span><input type="number" id="hgt" value="0" step="any"></label><label class="row"><span>Rotation (°)</span><input type="number" id="rot" value="0"></label><label class="check"><input type="checkbox" id="snapOn" checked> Snapping on</label><label class="row"><span>Angle snap step (°)</span><input type="number" id="angSnap" value="15"></label><label class="row"><span>Rotation snap step (°)</span><input type="number" id="rotSnap" value="90"></label><div class="btns"><button class="btn" id="place">Place on model</button></div></div></details>
 <details class="pane" data-pane="add" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l6-14 4 9 2-4 4 9z"/></svg>SVG files</summary><div class="body"><label class="row wide"><input type="file" id="svg" accept=".svg" multiple></label><p class="hint">Pick one or several SVGs.</p></div></details>
@@ -220,7 +220,7 @@ $('printScale').onchange=()=>{
  model.geometry.scale(k,k,k);model.geometry.computeVertexNormals();loadedScale=f;
  dispatchEvent(new Event('modelchanged'));
  if(scale)scale*=k; // calibration follows the model
- markers.forEach(m=>m.position.multiplyScalar(k));
+ markers.forEach(m=>scene.remove(m));markers=[]; // measurement marks are cleared; the scale itself carries over
  // Move every placed decal with the model and rebuild it at the new size.
  saveActive();const keep=active;
  decals.forEach((d,i)=>{
@@ -270,7 +270,7 @@ function pick(ev){
  mouse.set(((ev.clientX-r.left)/r.width)*2-1,-((ev.clientY-r.top)/r.height)*2+1);
  ray.setFromCamera(mouse,camera);
  const hit=ray.intersectObject(model)[0];if(!hit)return;
- if(mode==='calib')onCalibPick(hit.point);
+ if(mode==='calib')onCalibPick(hit,ev);
  else if(mode==='place'){placeAt(hit);mode=null;}
 }
 
@@ -286,17 +286,108 @@ function loadDemo(){
 }
 $('demo').onclick=loadDemo;
 
-// ---- Calibration ----
-$('calib').onclick=()=>{mode='calib';picks=[];markers.forEach(m=>scene.remove(m));markers=[];status('Double-click point 1 on the model.');};
-function onCalibPick(p){
- picks.push(p.clone());
- const m=new THREE.Mesh(new THREE.SphereGeometry(1.5),new THREE.MeshBasicMaterial({color:0xff3333}));
- m.position.copy(p);scene.add(m);markers.push(m);
- if(picks.length===1){status('Double-click point 2.');return;}
- const modelDist=picks[0].distanceTo(picks[1]);
+// ---- Calibration: snapped points, flat faces, or distance along the rocket axis ----
+$('calib').onclick=()=>{
+ mode='calib';picks=[];markers.forEach(m=>scene.remove(m));markers=[];$('measOut').textContent='';
+ status('Double-click the first spot (Ctrl+double-click for a flat face).');
+};
+const ACCENT=0x009688;
+function toScreen(p){
+ const v=p.clone().project(camera),r=renderer.domElement.getBoundingClientRect();
+ return new THREE.Vector2((v.x+1)/2*r.width+r.left,(1-v.y)/2*r.height+r.top);
+}
+// Snap a click to the nearest corner (12 px) or edge (8 px) of the triangle it hit.
+function snapPoint(hit,ev){
+ const pos=model.geometry.attributes.position,idx=model.geometry.index,f=hit.faceIndex;
+ const vid=k=>idx?idx.getX(f*3+k):f*3+k;
+ const tri=[0,1,2].map(k=>new THREE.Vector3().fromBufferAttribute(pos,vid(k)));
+ const click=new THREE.Vector2(ev.clientX,ev.clientY);
+ let best=null;
+ tri.forEach(v=>{const d=toScreen(v).distanceTo(click);if(d<12&&(!best||d<best.d))best={d,p:v.clone(),kind:'corner'};});
+ if(best)return best;
+ [[0,1],[1,2],[2,0]].forEach(([i,j])=>{
+  const q=new THREE.Line3(tri[i],tri[j]).closestPointToPoint(hit.point,true,new THREE.Vector3());
+  const d=toScreen(q).distanceTo(click);
+  if(d<8&&(!best||d<best.d))best={d,p:q,kind:'edge'};
+ });
+ return best||{p:hit.point.clone(),kind:'point'};
+}
+// Grow a flat face from the clicked triangle: neighbours within 1° and on the same plane.
+let adjCache=null;
+function adjacency(){
+ const g=model.geometry;
+ if(adjCache&&adjCache.uuid===g.uuid&&adjCache.n===g.attributes.position.count)return adjCache;
+ const pos=g.attributes.position,idx=g.index,triCount=idx?idx.count/3:pos.count/3;
+ const vid=(f,k)=>idx?idx.getX(f*3+k):f*3+k;
+ const key=i=>`${Math.round(pos.getX(i)*1e4)},${Math.round(pos.getY(i)*1e4)},${Math.round(pos.getZ(i)*1e4)}`;
+ const byVert=new Map(),tris=[];
+ for(let f=0;f<triCount;f++){
+  const ks=[0,1,2].map(k=>key(vid(f,k)));tris.push(ks);
+  ks.forEach(k=>{if(!byVert.has(k))byVert.set(k,[]);byVert.get(k).push(f);});
+ }
+ adjCache={uuid:g.uuid,n:pos.count,byVert,tris,triCount,vid};
+ return adjCache;
+}
+function pickFace(hit){
+ const A=adjacency(),pos=model.geometry.attributes.position;
+ const P=f=>[0,1,2].map(k=>new THREE.Vector3().fromBufferAttribute(pos,A.vid(f,k)));
+ const normalOf=f=>{const [a,b,c]=P(f);return new THREE.Vector3().subVectors(c,b).cross(new THREE.Vector3().subVectors(a,b)).normalize();};
+ const n0=normalOf(hit.faceIndex),p0=P(hit.faceIndex)[0];
+ model.geometry.computeBoundingBox();
+ const tol=model.geometry.boundingBox.getSize(new THREE.Vector3()).length()*1e-4,cosT=Math.cos(THREE.MathUtils.degToRad(1));
+ const seen=new Set([hit.faceIndex]),stack=[hit.faceIndex],faces=[];
+ while(stack.length){
+  const f=stack.pop();faces.push(f);
+  for(const k of A.tris[f])for(const g of A.byVert.get(k)){
+   if(seen.has(g))continue;seen.add(g);
+   const n=normalOf(g);
+   if(n.dot(n0)>cosT&&Math.abs(n0.dot(new THREE.Vector3().subVectors(P(g)[0],p0)))<tol)stack.push(g);
+  }
+ }
+ // Highlight the face.
+ const arr=new Float32Array(faces.length*9);
+ faces.forEach((f,i)=>P(f).forEach((v,j)=>v.addScaledVector(n0,0.02).toArray(arr,i*9+j*3)));
+ const hg=new THREE.BufferGeometry();hg.setAttribute('position',new THREE.BufferAttribute(arr,3));
+ const hl=new THREE.Mesh(hg,new THREE.MeshBasicMaterial({color:ACCENT,transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false}));
+ scene.add(hl);markers.push(hl);
+ return {kind:'face',p:hit.point.clone(),n:n0,count:faces.length};
+}
+function addDot(p,kind){
+ model.geometry.computeBoundingBox();
+ const r=model.geometry.boundingBox.getSize(new THREE.Vector3()).length()*0.004;
+ const color={corner:0xff3333,edge:0xff9900,point:0xffffff,face:ACCENT}[kind];
+ const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),new THREE.MeshBasicMaterial({color,depthTest:false}));
+ m.renderOrder=3;m.position.copy(p);scene.add(m);markers.push(m);
+}
+function onCalibPick(hit,ev){
+ const faceMode=ev.ctrlKey||ev.metaKey||$('measPick').value==='face';
+ const pk=faceMode?pickFace(hit):($('measSnap').checked&&!ev.altKey?snapPoint(hit,ev):{p:hit.point.clone(),kind:'point'});
+ picks.push(pk);addDot(pk.p,pk.kind);
+ const what={corner:'corner',edge:'edge',point:'free point',face:`flat face (${pk.count} triangles)`};
+ if(picks.length===1){status(`First pick: ${what[pk.kind]}. Double-click the second spot.`);return;}
+
+ const [a,b]=picks;let dist,how;
+ if($('measAxis').checked){
+  dist=Math.abs(b.p.z-a.p.z);how='along the rocket axis (Z)';
+ }else if(a.kind==='face'&&b.kind==='face'){
+  if(Math.abs(a.n.dot(b.n))>Math.cos(THREE.MathUtils.degToRad(1))){
+   dist=Math.abs(a.n.dot(new THREE.Vector3().subVectors(b.p,a.p)));how='between parallel faces';
+  }else{
+   dist=a.p.distanceTo(b.p);how='faces not parallel, so point to point';
+  }
+ }else{
+  dist=a.p.distanceTo(b.p);how=`point to point (${what[a.kind]} to ${what[b.kind]})`;
+ }
+ // Dimension line between the picks.
+ const lg=new THREE.BufferGeometry().setFromPoints([a.p,b.p]);
+ const line=new THREE.Line(lg,new THREE.LineBasicMaterial({color:ACCENT,depthTest:false}));
+ line.renderOrder=3;scene.add(line);markers.push(line);
+
  const real=parseFloat($('realDist').value);
- scale=modelDist/real;mode=null;
- status(`Model distance: ${modelDist.toFixed(2)} mm\nScale: 1:${(1/scale).toFixed(2)}\nNow load an SVG and place it.`);
+ scale=dist/real;mode=null;
+ const msg=`Measured ${dist.toFixed(2)} mm, ${how}.\nScale 1:${(1/scale).toFixed(1)} against the real ${real} mm.`;
+ $('measOut').textContent=msg;
+ status(msg+'\nNow add and place decals.');
 }
 
 // ---- SVG ----
