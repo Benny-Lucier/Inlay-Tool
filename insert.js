@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {STLExporter} from 'three/addons/exporters/STLExporter.js';
-import {decalSection,Manifold,CrossSection} from './cut.js';
+import {decalSection,Manifold,CrossSection,toGeometry} from './cut.js';
 
 const app=window.app, $=id=>document.getElementById(id);
 
@@ -67,16 +67,19 @@ function download(data,name,type){
  a.download=name; a.click();
 }
 
+// The printable insert for the selected decal, with the frame if ticked.
+export function buildInsert(){
+ const t=+$('thick').value, cs=flatSection();
+ const insert=Manifold.extrude(cs,t);
+ const frame=$('frameOn').checked?frameSolid(cs,t):null;
+ return {insert,frame};
+}
+
 $('insStl').onclick=()=>{
  if(!app.svgShapes)return app.status('Load an SVG first.');
- const t=+$('thick').value, cs=flatSection();
- let solid=Manifold.extrude(cs,t);
- if($('frameOn').checked)solid=Manifold.union([solid,frameSolid(cs,t)]);
- const mesh=solid.getMesh();
- const g=new THREE.BufferGeometry();
- g.setAttribute('position',new THREE.BufferAttribute(mesh.vertProperties,mesh.numProp));
- g.setIndex(new THREE.BufferAttribute(mesh.triVerts,1));
- const data=new STLExporter().parse(new THREE.Mesh(g),{binary:true});
+ const {insert,frame}=buildInsert();
+ const solid=frame?Manifold.union([insert,frame]):insert;
+ const data=new STLExporter().parse(new THREE.Mesh(toGeometry(solid)),{binary:true});
  download(data,'insert.stl','model/stl');
 };
 

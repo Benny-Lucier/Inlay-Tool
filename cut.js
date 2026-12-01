@@ -60,7 +60,7 @@ function toManifold(geo){
  mesh.merge();
  return new Manifold(mesh);
 }
-function toGeometry(m){
+export function toGeometry(m){
  const mesh=m.getMesh(), g=new THREE.BufferGeometry();
  g.setAttribute('position',new THREE.BufferAttribute(mesh.vertProperties,mesh.numProp));
  g.setIndex(new THREE.BufferAttribute(mesh.triVerts,1));
@@ -68,9 +68,10 @@ function toGeometry(m){
  return g;
 }
 
-$('cut').onclick=()=>{
+// Cut every placed decal into the model. Returns true when it worked.
+export function cutAll(){
  const placed=app.decals.map((d,i)=>d.hitPoint?i:-1).filter(i=>i>=0);
- if(!placed.length)return app.status('Place a decal first.');
+ if(!placed.length){app.status('Place a decal first.');return false;}
  const keep=app.active;
  try{
   original??=app.model.geometry.clone();
@@ -80,10 +81,13 @@ $('cut').onclick=()=>{
   const g=toGeometry(toManifold(original).subtract(Manifold.union(pockets)));
   app.model.geometry.dispose(); app.model.geometry=g;
   app.status(`${placed.length} pocket(s) cut: ${$('depth').value} mm deep, ${$('tol').value} mm clearance per side.`);
+  return true;
  }catch(e){
   app.status('Cut failed: '+e.message+'\nThe STL is probably not watertight. Repair it (e.g. in your slicer) and try again.');
+  return false;
  }
-};
+}
+$('cut').onclick=cutAll;
 $('reset').onclick=()=>{
  if(!original)return;
  app.model.geometry.dispose(); app.model.geometry=original.clone();

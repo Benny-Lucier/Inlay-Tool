@@ -26,6 +26,7 @@ You need an internet connection, because Three.js, Manifold, ImageTracer and ope
 | `mold.js` | Forming mold and optional top press |
 | `trace.js` | Traces PNGs and JPEGs into vector outlines |
 | `shapes.js` | Basic shapes and text from installed fonts or font files |
+| `preview.js` | Preview tab: the cut model, inserts, frames, molds and presses laid out on the plate |
 
 ## Workflow
 

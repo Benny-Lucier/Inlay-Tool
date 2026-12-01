@@ -38,6 +38,9 @@ button,input,select{font:inherit;color:inherit}
 #view{flex:1;position:relative;min-width:0;touch-action:none;background:var(--view)}
 #view canvas{display:block}
 .pane[hidden]{display:none!important}
+#pvLegend{display:grid;gap:4px;margin-top:8px;font-size:12px}
+#pvLegend div{display:flex;align-items:center;gap:8px}
+#pvLegend i{width:12px;height:12px;border-radius:2px;flex:none}
 
 /* Settings sections */
 details{border-bottom:1px solid var(--line)}
@@ -104,6 +107,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
  <button class="tab" data-tab="prepare" aria-selected="true">Prepare</button>
  <button class="tab" data-tab="add" aria-selected="false">Add decal</button>
  <button class="tab" data-tab="export" aria-selected="false">Cut &amp; export</button>
+ <button class="tab" data-tab="preview" aria-selected="false">Preview</button>
 </header>
 <div id="work">
 <div id="ui">
@@ -118,6 +122,17 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <details class="pane" data-pane="export" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M6 18L18 6"/><circle cx="6" cy="6" r="2"/></svg>Pocket</summary><div class="body"><label class="row"><span>Pocket depth (mm)</span><input type="number" id="depth" value="1" step="0.1"></label><label class="row"><span>Clearance per side (mm)</span><input type="number" id="tol" value="0.15" step="0.05"></label><div class="btns"><button class="btn" id="saveStl">Download cut model STL</button></div></div></details>
 <details class="pane" data-pane="export" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M8 12h8"/></svg>Insert</summary><div class="body"><label class="row"><span>Insert thickness (mm)</span><input type="number" id="thick" value="1" step="0.1"></label><div id="recThick"></div><div class="btns"><button class="btn" id="useRec">Use recommended thickness</button></div><label class="check"><input type="checkbox" id="neutral" checked> Compensate for bending</label><label class="check"><input type="checkbox" id="shrinkOn"> Shrink insert (test)</label><label class="row"><span>Shrink per side (mm)</span><input type="number" id="shrink" value="0.05" step="0.01"></label><label class="check"><input type="checkbox" id="frameOn"> Handling frame and grip tab</label><div class="btns"><button class="btn" id="insStl">Insert STL</button><button class="btn" id="insSvg">Insert SVG</button></div></div></details>
 <details class="pane" data-pane="export" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18M5 18c0-6 3-9 7-9s7 3 7 9"/></svg>Mold and press</summary><div class="body"><label class="row"><span>Mold margin (mm)</span><input type="number" id="margin" value="5" step="1"></label><label class="row"><span>Base thickness (mm)</span><input type="number" id="base" value="3" step="0.5"></label><label class="row"><span>Overbend (mm)</span><input type="number" id="overbend" value="0.5" step="0.1"></label><label class="check"><input type="checkbox" id="pressOn"> Also make the top press</label><div class="btns"><button class="btn" id="mold">Download mold STL</button></div></div></details>
+<details class="pane" data-pane="preview" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Parts preview</summary><div class="body">
+<p class="hint">Shows the cut model and every part you would print, laid out on the plate. Settings come from the Cut &amp; export tab.</p>
+<label class="row"><span>Decals</span><select id="pvScope"><option value="all">All placed decals</option><option value="sel">Selected decal only</option></select></label>
+<label class="check"><input type="checkbox" id="pvModel" checked> Cut model</label>
+<label class="check"><input type="checkbox" id="pvInsert" checked> Inserts</label>
+<label class="check"><input type="checkbox" id="pvFrame" checked> Handling frames (when turned on)</label>
+<label class="check"><input type="checkbox" id="pvMold" checked> Molds</label>
+<label class="check"><input type="checkbox" id="pvPress" checked> Top presses (when turned on)</label>
+<div class="btns"><button class="btn primary" id="pvBuild">Refresh preview</button></div>
+<div id="pvLegend"></div>
+</div></details>
 </div>
 <div id="view">
  <div id="tools">
@@ -162,7 +177,8 @@ const state={hitPoint:null,hitNormal:null};
 const status=t=>$('status').textContent=t;
 window.app={get model(){return model},get svgShapes(){return svgShapes},get scale(){return scale},
  get hitPoint(){return state.hitPoint},get hitNormal(){return state.hitNormal},status,
- get decals(){return decals},get active(){return active},selectDecal:i=>selectDecal(i),addDecal:(n,s)=>addDecal(n,s)};
+ get decals(){return decals},get active(){return active},selectDecal:i=>selectDecal(i),addDecal:(n,s)=>addDecal(n,s),
+ get scene(){return scene},fit:b=>frameBox(b),frame:()=>frame()};
 
 // ---- Load STL ----
 $('stl').onchange=e=>{
@@ -177,7 +193,11 @@ $('stl').onchange=e=>{
 $('zup').onclick=()=>{if(!model)return;model.geometry.rotateX(Math.PI/2);model.geometry.computeBoundingBox();frame();};
 function frame(){
  model.geometry.computeBoundingBox();
- const b=model.geometry.boundingBox,c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()).length();
+ frameBox(model.geometry.boundingBox.clone().applyMatrix4(model.matrixWorld));
+}
+// Point the camera at a box and size the build plate under it.
+function frameBox(b){
+ const c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()).length();
  controls.target.copy(c);camera.position.copy(c).add(new THREE.Vector3(s,s,s*0.6));controls.update();
  // Build plate under the model, like a slicer bed.
  if(plate){scene.remove(plate);scene.remove(grid);}
@@ -362,6 +382,10 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
  document.querySelectorAll('.pane').forEach(p=>p.hidden=p.dataset.pane!==t.dataset.tab);
 });
 document.querySelectorAll('.pane').forEach(p=>p.hidden=p.dataset.pane!=='prepare');
+// The geometry engine loads from the web; say so if Preview can't start.
+document.querySelector('.tab[data-tab="preview"]').addEventListener('click',()=>{
+ if(!window.previewReady)status('Preview needs the geometry engine (Manifold), which could not load here.\nRun the tool locally from the repo to see the cut model, inserts and molds.');
+});
 const relay=(from,to)=>$(from).onclick=()=>$(to).click();
 relay('demoTool','demo');relay('zupTool','zup');relay('calibTool','calib');relay('placeTool','place');relay('delTool','delDecal');
 const fileRelay=(from,to)=>$(from).onchange=e=>{const dt=new DataTransfer();[...e.target.files].forEach(f=>dt.items.add(f));$(to).files=dt.files;$(to).dispatchEvent(new Event('change'));e.target.value='';};
@@ -397,5 +421,6 @@ new ResizeObserver(()=>{camera.aspect=view.clientWidth/view.clientHeight;camera.
 <script type="module" src="mold.js"></script>
 <script type="module" src="trace.js"></script>
 <script type="module" src="shapes.js"></script>
+<script type="module" src="preview.js"></script>
 </body>
 </html>

@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import {STLExporter} from 'three/addons/exporters/STLExporter.js';
-import {decalSection,Manifold} from './cut.js';
+import {decalSection,Manifold,toGeometry} from './cut.js';
 
 const app=window.app, $=id=>document.getElementById(id);
 
-$('mold').onclick=()=>{
- if($('mode').value!=='cyl')return app.status('Flat placements need no mold.');
- if(!app.hitPoint||!app.svgShapes)return app.status('Place the decal first.');
+// Build the forming mold (and optional top press) for the selected decal.
+// Returns {mold, press, R, H, warn} as Manifolds sitting on the bed, or {error}.
+export function buildMold(){
+ if($('mode').value!=='cyl')return {error:'Flat placements need no mold.'};
+ if(!app.hitPoint||!app.svgShapes)return {error:'Place the decal first.'};
 
  const c=app.model.geometry.boundingBox.getCenter(new THREE.Vector3());
  const hp=app.hitPoint, r=Math.hypot(hp.x-c.x,hp.y-c.y);
@@ -24,36 +26,36 @@ $('mold').onclick=()=>{
  const x0=R*Math.cos(theta)-base, hw=R*Math.sin(theta);
  const cyl=Manifold.cylinder(H,R,R,256);
  const box=Manifold.cube([R-x0+1,2*hw,H]).translate([x0,-hw,0]);
- let mold=cyl.intersect(box).rotate([0,-90,0]); // curved face up
- const bb=mold.boundingBox();
- mold=mold.translate([-bb.min[0],-bb.min[1],-bb.min[2]]); // sit on the bed
+ const mold=onBed(cyl.intersect(box).rotate([0,-90,0])); // curved face up
 
- const mesh=mold.getMesh(), g=new THREE.BufferGeometry();
- g.setAttribute('position',new THREE.BufferAttribute(mesh.vertProperties,mesh.numProp));
- g.setIndex(new THREE.BufferAttribute(mesh.triVerts,1));
- const data=new STLExporter().parse(new THREE.Mesh(g),{binary:true});
- const a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([data],{type:'model/stl'}));
- a.download='mold.stl'; a.click();
-
- // Optional top press: a block with a hollow face of radius R + thickness,
- // so the warm insert is sandwiched evenly between press and mold.
+ // Optional top press: hollow face of radius R + thickness, so the warm insert
+ // is sandwiched evenly between press and mold.
+ let press=null;
  if($('pressOn').checked){
   const t=+$('thick').value, Rp=R+t;
   const hwp=Rp*Math.sin(theta), xb=Rp*Math.cos(theta);
   const block=Manifold.cube([Rp+base-xb,2*hwp,H]).translate([xb,-hwp,0]);
-  let press=block.subtract(Manifold.cylinder(H,Rp,Rp,256)).rotate([0,90,0]); // hollow face up
-  const pb=press.boundingBox();
-  press=press.translate([-pb.min[0],-pb.min[1],-pb.min[2]]);
-  const pm=press.getMesh(), pg=new THREE.BufferGeometry();
-  pg.setAttribute('position',new THREE.BufferAttribute(pm.vertProperties,pm.numProp));
-  pg.setIndex(new THREE.BufferAttribute(pm.triVerts,1));
-  const pdata=new STLExporter().parse(new THREE.Mesh(pg),{binary:true});
-  const pa=document.createElement('a');
-  pa.href=URL.createObjectURL(new Blob([pdata],{type:'model/stl'}));
-  pa.download='press.stl'; pa.click();
+  press=onBed(block.subtract(Manifold.cylinder(H,Rp,Rp,256)).rotate([0,90,0])); // hollow face up
  }
-
  const warn=theta>=maxAngle?'\nWarning: the decal wraps over 160°, so the mold covers only the middle of it.':'';
- app.status(`Mold: forming radius ${R.toFixed(2)} mm, ${H.toFixed(1)} mm long.${warn}`);
+ return {mold,press,R,H,warn};
+}
+function onBed(m){
+ const bb=m.boundingBox();
+ return m.translate([-bb.min[0],-bb.min[1],-bb.min[2]]);
+}
+
+function save(manifold,name){
+ const data=new STLExporter().parse(new THREE.Mesh(toGeometry(manifold)),{binary:true});
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([data],{type:'model/stl'}));
+ a.download=name; a.click();
+}
+
+$('mold').onclick=()=>{
+ const r=buildMold();
+ if(r.error)return app.status(r.error);
+ save(r.mold,'mold.stl');
+ if(r.press)save(r.press,'press.stl');
+ app.status(`Mold: forming radius ${r.R.toFixed(2)} mm, ${r.H.toFixed(1)} mm long.${r.warn}`);
 };
