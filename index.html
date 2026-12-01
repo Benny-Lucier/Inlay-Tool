@@ -111,7 +111,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 </header>
 <div id="work">
 <div id="ui">
-<details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Model</summary><div class="body"><label class="row wide"><input type="file" id="stl" accept=".stl"></label><div class="btns"><button class="btn" id="demo">Load demo rocket</button><button class="btn" id="zup">Rotate to Z-up</button></div></div></details>
+<details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Model</summary><div class="body"><label class="row wide"><input type="file" id="stl" accept=".stl"></label><label class="row"><span>Print scale (%)</span><input type="number" id="printScale" value="100" step="any" min="0.1"></label><p class="hint">The size you print at, applied as the model loads. 1:200 export at 175%: 175. Fusion file that came in ×10: 17.5. Then print every part at 100%.</p><div id="printSize" class="hint"></div><div class="btns"><button class="btn" id="demo">Load demo rocket</button><button class="btn" id="zup">Rotate to Z-up</button></div></div></details>
 <details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17L17 3l4 4L7 21z"/></svg>Scale calibration</summary><div class="body"><label class="row"><span>Real distance between points (mm)</span><input type="number" id="realDist" value="1000"></label><p class="hint">Press Calibrate, then double-click two points on the model.</p><div class="btns"><button class="btn" id="calib">Calibrate: pick 2 points</button></div></div></details>
 <details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Decals</summary><div class="body"><select id="decalList" size="5"></select><div class="btns"><button class="btn" id="delDecal">Remove selected</button></div></div></details>
 <details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg>Placement</summary><div class="body"><label class="row"><span>Size from</span><select id="sizeMode"><option value="width">Real width</option><option value="native">File DPI</option></select></label><label class="row"><span>Real-world width (mm)</span><input type="number" id="realWidth" value="300"></label><label class="row"><span>DPI (Inkscape 96, AI 72)</span><input type="number" id="dpi" value="96"></label><label class="row"><span>Placement mode</span><select id="mode"><option value="cyl">Wrap on tube</option><option value="flat">Flat face</option></select></label><label class="row"><span>Angle around tube (°)</span><input type="number" id="ang" value="0" step="any"></label><label class="row"><span>Height along tube (mm)</span><input type="number" id="hgt" value="0" step="any"></label><label class="row"><span>Rotation (°)</span><input type="number" id="rot" value="0"></label><label class="check"><input type="checkbox" id="snapOn" checked> Snapping on</label><label class="row"><span>Angle snap step (°)</span><input type="number" id="angSnap" value="15"></label><label class="row"><span>Rotation snap step (°)</span><input type="number" id="rotSnap" value="90"></label><div class="btns"><button class="btn" id="place">Place on model</button></div></div></details>
@@ -184,13 +184,56 @@ window.app={get model(){return model},get svgShapes(){return svgShapes},get scal
 $('stl').onchange=e=>{
  const f=e.target.files[0];if(!f)return;
  f.arrayBuffer().then(buf=>{
-  const g=new STLLoader().parse(buf);g.computeVertexNormals();
-  if(model)scene.remove(model);
-  model=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xc9cdd1,roughness:.6,side:THREE.DoubleSide}));
-  scene.add(model);frame();status('Model loaded. Calibrate scale next.');
+  const g=new STLLoader().parse(buf);
+  setModel(g);status(`Model loaded at ${$('printScale').value}% (${sizeText()}). Calibrate scale next.`);
  });
 };
-$('zup').onclick=()=>{if(!model)return;model.geometry.rotateX(Math.PI/2);model.geometry.computeBoundingBox();frame();};
+$('zup').onclick=()=>{
+ if(!model)return;
+ $('reset').click(); // undo any cut first, so the next cut starts from the turned model
+ model.geometry.rotateX(Math.PI/2);model.geometry.computeBoundingBox();
+ dispatchEvent(new Event('modelchanged'));frame();sizeReadout();
+};
+
+// ---- Print scale: the model is resized as it loads, so every part comes out in printed mm ----
+let loadedScale=1;
+function setModel(g){
+ const f=Math.max(0.001,(+$('printScale').value||100)/100);
+ g.scale(f,f,f);g.computeVertexNormals();loadedScale=f;
+ if(model)scene.remove(model);
+ model=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xc9cdd1,roughness:.6,side:THREE.DoubleSide}));
+ scene.add(model);
+ dispatchEvent(new Event('modelchanged')); // a new model: forget the previous cut
+ frame();sizeReadout();
+}
+function sizeText(){
+ model.geometry.computeBoundingBox();
+ const s=model.geometry.boundingBox.getSize(new THREE.Vector3());
+ return `${s.x.toFixed(1)} × ${s.y.toFixed(1)} × ${s.z.toFixed(1)} mm`;
+}
+function sizeReadout(){if(model)$('printSize').textContent='Printed size: '+sizeText();}
+$('printScale').onchange=()=>{
+ if(!model)return;
+ const f=Math.max(0.001,(+$('printScale').value||100)/100), k=f/loadedScale;
+ if(Math.abs(k-1)<1e-9)return;
+ $('reset').click(); // undo any cut; recut after rescaling
+ model.geometry.scale(k,k,k);model.geometry.computeVertexNormals();loadedScale=f;
+ dispatchEvent(new Event('modelchanged'));
+ if(scale)scale*=k; // calibration follows the model
+ markers.forEach(m=>m.position.multiplyScalar(k));
+ // Move every placed decal with the model and rebuild it at the new size.
+ saveActive();const keep=active;
+ decals.forEach((d,i)=>{
+  if(!d.hitPoint)return;
+  d.hitPoint.multiplyScalar(k);
+  if(d.radius!=null)d.radius*=k;
+  if(d.hgt!=null)d.hgt=(+d.hgt*k).toFixed(2);
+  selectDecal(i);buildDecal();
+ });
+ if(keep>=0)selectDecal(keep);
+ frame();sizeReadout();
+ status(`Rescaled to ${$('printScale').value}% (${sizeText()}). Press Cut pocket again if you had cut.`);
+};
 function frame(){
  model.geometry.computeBoundingBox();
  frameBox(model.geometry.boundingBox.clone().applyMatrix4(model.matrixWorld));
@@ -237,11 +280,9 @@ function loadDemo(){
  const r=12.5,body=200,nose=60,pts=[new THREE.Vector2(0,0),new THREE.Vector2(r,0)];
  for(let i=0;i<24;i++){const t=i/24;pts.push(new THREE.Vector2(r*Math.sqrt(1-t*t),body+nose*t));}
  pts.push(new THREE.Vector2(0,body+nose));
- const g=new THREE.LatheGeometry(pts,96);g.rotateX(Math.PI/2);g.computeVertexNormals();
- if(model)scene.remove(model);
- model=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xc9cdd1,roughness:.6,side:THREE.DoubleSide}));
- scene.add(model);frame();
- status('Demo rocket loaded: 25 mm body tube, 260 mm long.\nAdd a decal, press Place, then double-click (or double-tap) the tube.');
+ const g=new THREE.LatheGeometry(pts,96);g.rotateX(Math.PI/2);
+ setModel(g);
+ status(`Demo rocket loaded (${sizeText()}).\nAdd a decal, press Place, then double-click (or double-tap) the tube.`);
 }
 $('demo').onclick=loadDemo;
 
@@ -414,7 +455,7 @@ loadDemo();
  for(let i=0;i<n*2;i++){const rr=i%2?22:50,a=-Math.PI/2+i*Math.PI/n;i?star.lineTo(rr*Math.cos(a),rr*Math.sin(a)):star.moveTo(rr*Math.cos(a),rr*Math.sin(a));}
  $('realWidth').value=18;
  addDecal('Example star',[star]);
- placeAt({point:new THREE.Vector3(12.5,0,120),face:{normal:new THREE.Vector3(1,0,0)}});
+ placeAt({point:new THREE.Vector3(12.5*loadedScale,0,120*loadedScale),face:{normal:new THREE.Vector3(1,0,0)}});
  status('Demo rocket with an example star decal.\nDrag to orbit. Edit the angle, height or rotation fields, or add your own decals.');
 }
 new ResizeObserver(()=>{camera.aspect=view.clientWidth/view.clientHeight;camera.updateProjectionMatrix();renderer.setSize(view.clientWidth,view.clientHeight);}).observe(view);

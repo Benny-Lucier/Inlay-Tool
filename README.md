@@ -30,12 +30,13 @@ You need an internet connection, because Three.js, Manifold, ImageTracer and ope
 
 ## Workflow
 
-1. Load your STL. Use **Rotate to Z-up** if the rocket isn't standing along Z.
+1. Set **Print scale (%)** to the size you print at (e.g. 175 for a 1:200 export printed at 175%, or 17.5 for a Fusion file that came in ×10), then load your STL. Use **Rotate to Z-up** if the rocket isn't standing along Z.
 2. **Calibrate**: double-click two points, then enter their real full-size distance in mm.
 3. Add decals from an SVG, a PNG, a basic shape or text.
 4. **Place**: double-click on the model. Snapping, the angle and height fields, and rotation set the exact position.
 5. **Cut pocket** cuts every placed decal, then **Download STL**.
 6. For each decal, download the insert, then the mold and press.
+7. Print every part at 100% in your slicer; the print scale is already applied, so clearances and thicknesses are real printed millimetres.
 
 Mouse controls: left-drag rotates the view, scroll zooms and right-drag pans. Double-click picks points on the model.
 

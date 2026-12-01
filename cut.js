@@ -8,6 +8,7 @@ export const {Manifold,CrossSection,Mesh}=wasm;
 window.cutReady=true;
 const app=window.app, $=id=>document.getElementById(id);
 let original=null;
+addEventListener('modelchanged',()=>{original=null;}); // new, turned or rescaled model
 
 // Decal outline at model scale, sized exactly like the preview.
 export function decalSection(){
