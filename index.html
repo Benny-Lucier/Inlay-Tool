@@ -3,23 +3,32 @@
 <head>
 <meta charset="utf-8">
 <title>Rocket Inlay Tool</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
- body{margin:0;display:flex;font-family:sans-serif;height:100vh}
- #ui{width:280px;padding:12px;background:#222;color:#eee;overflow:auto}
+ :root{color-scheme:dark;--panel:#1f2226;--bg:#2e3238;--fg:#e8eaed;--ok:#8fe39b}
+ html,body{height:100%}
+ body{margin:0;display:flex;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+ #ui{width:280px;flex:none;padding-block:12px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:12px;background:var(--panel);color:var(--fg);overflow:auto}
+ #view{flex:1;position:relative;min-width:0;touch-action:none}
+ @media (max-width:700px){
+  body{flex-direction:column-reverse}
+  #ui{width:auto;flex:1;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  #view{flex:none;height:55%}
+ }
  #ui label{display:block;margin-top:10px;font-size:13px}
  #ui input,#ui select,#ui button{width:100%;margin-top:4px}
- #view{flex:1}
- #status{margin-top:12px;font-size:12px;color:#9f9;white-space:pre-wrap}
+ #status{margin-top:12px;font-size:12px;color:var(--ok);white-space:pre-wrap}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/imagetracerjs@1.2.6/imagetracer_v1.2.6.js"></script>
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160/build/three.module.js",
-"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160/examples/jsm/"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
 </head>
 <body>
 <div id="ui">
  <label>Model (STL)<input type="file" id="stl" accept=".stl"></label>
+ <button id="demo">Load demo rocket</button>
  <button id="zup">Rotate to Z-up</button>
  <label>Real distance between picked points (mm)<input type="number" id="realDist" value="1000"></label>
  <button id="calib">Calibrate: pick 2 points</button>
@@ -123,7 +132,18 @@ function frame(){
 
 // ---- Picking ----
 const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
-renderer.domElement.addEventListener('dblclick',ev=>{
+// Double-click on desktop, double-tap on touch screens.
+let lastTap={t:0,x:0,y:0},downAt=null;
+renderer.domElement.addEventListener('pointerdown',ev=>downAt={x:ev.clientX,y:ev.clientY});
+renderer.domElement.addEventListener('pointerup',ev=>{
+ if(ev.pointerType==='mouse'||!downAt)return;
+ if(Math.hypot(ev.clientX-downAt.x,ev.clientY-downAt.y)>10)return; // a drag, not a tap
+ const now=performance.now();
+ if(now-lastTap.t<350&&Math.hypot(ev.clientX-lastTap.x,ev.clientY-lastTap.y)<30){pick(ev);lastTap.t=0;}
+ else lastTap={t:now,x:ev.clientX,y:ev.clientY};
+});
+renderer.domElement.addEventListener('dblclick',pick);
+function pick(ev){
  if(!model||!mode)return;
  const r=renderer.domElement.getBoundingClientRect();
  mouse.set(((ev.clientX-r.left)/r.width)*2-1,-((ev.clientY-r.top)/r.height)*2+1);
@@ -131,7 +151,20 @@ renderer.domElement.addEventListener('dblclick',ev=>{
  const hit=ray.intersectObject(model)[0];if(!hit)return;
  if(mode==='calib')onCalibPick(hit.point);
  else if(mode==='place'){placeAt(hit);mode=null;}
-});
+}
+
+// ---- Demo rocket: a closed body tube + nose cone (25 mm tube, Z-up) ----
+function loadDemo(){
+ const r=12.5,body=200,nose=60,pts=[new THREE.Vector2(0,body+nose)];
+ for(let i=1;i<=24;i++){const t=i/24;pts.push(new THREE.Vector2(r*Math.sqrt(1-(1-t)*(1-t)),body+nose*(1-t)));}
+ pts.push(new THREE.Vector2(r,0),new THREE.Vector2(0,0));
+ const g=new THREE.LatheGeometry(pts,96);g.rotateX(Math.PI/2);g.computeVertexNormals();
+ if(model)scene.remove(model);
+ model=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xbbbbbb}));
+ scene.add(model);frame();
+ status('Demo rocket loaded: 25 mm body tube, 260 mm long.\nAdd a decal, press Place, then double-click (or double-tap) the tube.');
+}
+$('demo').onclick=loadDemo;
 
 // ---- Calibration ----
 $('calib').onclick=()=>{mode='calib';picks=[];markers.forEach(m=>scene.remove(m));markers=[];status('Double-click point 1 on the model.');};
@@ -264,6 +297,17 @@ function wrapCylinder(g){
 }
 
 function loop(){requestAnimationFrame(loop);renderer.render(scene,camera);}loop();
+
+// Open in a working state: demo rocket with an example star decal on the tube.
+loadDemo();
+{
+ const star=new THREE.Shape(),n=5;
+ for(let i=0;i<n*2;i++){const rr=i%2?22:50,a=-Math.PI/2+i*Math.PI/n;i?star.lineTo(rr*Math.cos(a),rr*Math.sin(a)):star.moveTo(rr*Math.cos(a),rr*Math.sin(a));}
+ $('realWidth').value=18;
+ addDecal('Example star',[star]);
+ placeAt({point:new THREE.Vector3(12.5,0,120),face:{normal:new THREE.Vector3(1,0,0)}});
+ status('Demo rocket with an example star decal.\nDrag to orbit. Edit the angle, height or rotation fields, or add your own decals.');
+}
 addEventListener('resize',()=>{camera.aspect=view.clientWidth/view.clientHeight;camera.updateProjectionMatrix();renderer.setSize(view.clientWidth,view.clientHeight);});
 </script>
 <script type="module" src="cut.js"></script>
