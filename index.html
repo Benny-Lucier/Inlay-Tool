@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Rocket Inlay Tool</title>
+<style>
+ body{margin:0;display:flex;font-family:sans-serif;height:100vh}
+ #ui{width:280px;padding:12px;background:#222;color:#eee;overflow:auto}
+ #ui label{display:block;margin-top:10px;font-size:13px}
+ #ui input,#ui select,#ui button{width:100%;margin-top:4px}
+ #view{flex:1}
+ #status{margin-top:12px;font-size:12px;color:#9f9;white-space:pre-wrap}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/imagetracerjs@1.2.6/imagetracer_v1.2.6.js"></script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="ui">
+ <label>Model (STL)<input type="file" id="stl" accept=".stl"></label>
+ <button id="zup">Rotate to Z-up</button>
+ <label>Real distance between picked points (mm)<input type="number" id="realDist" value="1000"></label>
+ <button id="calib">Calibrate: pick 2 points</button>
+ <label>Decals (SVG, pick one or several)<input type="file" id="svg" accept=".svg" multiple></label>
+ <label>Decal list (selected = orange)<select id="decalList" size="4"></select></label>
+ <button id="delDecal">Remove selected decal</button>
+ <label>Size from<select id="sizeMode"><option value="width">Real-world width</option><option value="native">File's own size (DPI)</option></select></label>
+ <label>Decal real-world width (mm)<input type="number" id="realWidth" value="300"></label>
+ <label>DPI (SVG: Inkscape 96, Illustrator 72)<input type="number" id="dpi" value="96"></label>
+ <label>Placement mode<select id="mode"><option value="cyl">Wrap on body tube</option><option value="flat">Flat face</option></select></label>
+ <label>Rotation (deg)<input type="number" id="rot" value="0"></label>
+ <label><input type="checkbox" id="snapOn" checked style="width:auto"> Snapping on</label>
+ <label>Rotation snap step (deg, 0 = off)<input type="number" id="rotSnap" value="90"></label>
+ <button id="place">Place: click on model</button>
+ <label>Angle around tube (deg, 0 = +X)<input type="number" id="ang" value="0" step="any"></label>
+ <label>Height along tube (mm, model)<input type="number" id="hgt" value="0" step="any"></label>
+ <label>Angle snap step (deg, 0 = off)<input type="number" id="angSnap" value="15"></label>
+ <label>Pocket depth (mm)<input type="number" id="depth" value="1" step="0.1"></label>
+ <label>Clearance per side (mm)<input type="number" id="tol" value="0.15" step="0.05"></label>
+ <button id="cut">Cut pocket</button>
+ <button id="reset">Undo cut</button>
+ <button id="saveStl">Download STL</button>
+ <label>Insert thickness (mm)<input type="number" id="thick" value="1" step="0.1"></label>
+ <div id="recThick" style="font-size:12px;margin-top:4px"></div>
+ <button id="useRec">Use recommended thickness</button>
+ <label><input type="checkbox" id="frameOn" style="width:auto"> Add handling frame and grip tab</label>
+ <label><input type="checkbox" id="neutral" checked style="width:auto"> Compensate for bending</label>
+ <label><input type="checkbox" id="shrinkOn" style="width:auto"> Shrink insert (test option)</label>
+ <label>Insert shrink per side (mm)<input type="number" id="shrink" value="0.05" step="0.01"></label>
+ <button id="insStl">Download insert STL</button>
+ <button id="insSvg">Download insert SVG</button>
+ <label>Mold margin (mm)<input type="number" id="margin" value="5" step="1"></label>
+ <label>Mold base thickness (mm)<input type="number" id="base" value="3" step="0.5"></label>
+ <label>Overbend (mm)<input type="number" id="overbend" value="0.5" step="0.1"></label>
+ <label><input type="checkbox" id="pressOn" style="width:auto"> Also make the top press</label>
+ <button id="mold">Download mold STL</button>
+ <label>Decal from PNG/JPEG<input type="file" id="png" accept="image/png,image/jpeg"></label>
+ <label>Threshold<input type="range" id="thresh" min="0" max="255" value="128"></label>
+ <label><input type="checkbox" id="invert" style="width:auto"> Invert (light art on dark)</label>
+ <canvas id="pngPreview" style="width:100%;background:#fff;margin-top:6px"></canvas>
+ <button id="trace">Trace and add decal</button>
+ <label>Basic shape<select id="shapeType">
+  <option value="circle">Circle</option><option value="square">Square</option>
+  <option value="rect">Rectangle</option><option value="rrect">Rounded rectangle</option>
+  <option value="triangle">Triangle</option><option value="polygon">Polygon</option>
+  <option value="star">Star</option></select></label>
+ <label>Sides / star points<input type="number" id="shapePts" value="5" min="3"></label>
+ <label>Star inner radius (%)<input type="number" id="starInner" value="45"></label>
+ <label>Rectangle width:height<input type="number" id="shapeAspect" value="2" step="0.1"></label>
+ <button id="addShape">Add shape</button>
+ <label>Text<input type="text" id="txt" value="USA"></label>
+ <button id="loadFonts">Load my installed fonts</button>
+ <label>Font<select id="fontList"></select></label>
+ <label>Or a font file (.ttf/.otf)<input type="file" id="fontFile" accept=".ttf,.otf"></label>
+ <label>Letter spacing (% of font size)<input type="number" id="spacing" value="0"></label>
+ <button id="addText">Add text</button>
+ <div id="status">Load an STL to begin.</div>
+</div>
+<div id="view"></div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {STLLoader} from 'three/addons/loaders/STLLoader.js';
+import {SVGLoader} from 'three/addons/loaders/SVGLoader.js';
+
+const $=id=>document.getElementById(id);
+const view=$('view');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(view.clientWidth,view.clientHeight);
+view.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x333333);
+const camera=new THREE.PerspectiveCamera(45,view.clientWidth/view.clientHeight,0.1,10000);
+camera.up.set(0,0,1);camera.position.set(200,200,200);
+const controls=new OrbitControls(camera,renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x444444,1.2));
+const dl=new THREE.DirectionalLight(0xffffff,1);dl.position.set(1,1,2);scene.add(dl);
+
+let model=null,svgShapes=null,decal=null,scale=null,mode=null,picks=[],markers=[];
+const state={hitPoint:null,hitNormal:null};
+const status=t=>$('status').textContent=t;
+window.app={get model(){return model},get svgShapes(){return svgShapes},get scale(){return scale},
+ get hitPoint(){return state.hitPoint},get hitNormal(){return state.hitNormal},status,
+ get decals(){return decals},get active(){return active},selectDecal:i=>selectDecal(i),addDecal:(n,s)=>addDecal(n,s)};
+
+// ---- Load STL ----
+$('stl').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;
+ f.arrayBuffer().then(buf=>{
+  const g=new STLLoader().parse(buf);g.computeVertexNormals();
+  if(model)scene.remove(model);
+  model=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xbbbbbb}));
+  scene.add(model);frame();status('Model loaded. Calibrate scale next.');
+ });
+};
+$('zup').onclick=()=>{if(!model)return;model.geometry.rotateX(Math.PI/2);model.geometry.computeBoundingBox();frame();};
+function frame(){
+ model.geometry.computeBoundingBox();
+ const b=model.geometry.boundingBox,c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()).length();
+ controls.target.copy(c);camera.position.copy(c).add(new THREE.Vector3(s,s,s*0.6));controls.update();
+}
+
+// ---- Picking ----
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
+renderer.domElement.addEventListener('dblclick',ev=>{
+ if(!model||!mode)return;
+ const r=renderer.domElement.getBoundingClientRect();
+ mouse.set(((ev.clientX-r.left)/r.width)*2-1,-((ev.clientY-r.top)/r.height)*2+1);
+ ray.setFromCamera(mouse,camera);
+ const hit=ray.intersectObject(model)[0];if(!hit)return;
+ if(mode==='calib')onCalibPick(hit.point);
+ else if(mode==='place'){placeAt(hit);mode=null;}
+});
+
+// ---- Calibration ----
+$('calib').onclick=()=>{mode='calib';picks=[];markers.forEach(m=>scene.remove(m));markers=[];status('Double-click point 1 on the model.');};
+function onCalibPick(p){
+ picks.push(p.clone());
+ const m=new THREE.Mesh(new THREE.SphereGeometry(1.5),new THREE.MeshBasicMaterial({color:0xff3333}));
+ m.position.copy(p);scene.add(m);markers.push(m);
+ if(picks.length===1){status('Double-click point 2.');return;}
+ const modelDist=picks[0].distanceTo(picks[1]);
+ const real=parseFloat($('realDist').value);
+ scale=modelDist/real;mode=null;
+ status(`Model distance: ${modelDist.toFixed(2)} mm\nScale: 1:${(1/scale).toFixed(2)}\nNow load an SVG and place it.`);
+}
+
+// ---- SVG ----
+$('svg').onchange=e=>{
+ for(const f of e.target.files)
+  f.text().then(txt=>addDecal(f.name,new SVGLoader().parse(txt).paths.flatMap(p=>SVGLoader.createShapes(p))));
+ e.target.value=''; // lets you load the same file twice
+};
+$('place').onclick=()=>{if(!svgShapes||!model)return status('Load an STL and SVG first.');mode='place';status('Double-click where the decal centre should go.');};
+['realWidth','rot','mode','rotSnap','sizeMode','dpi'].forEach(id=>$(id).onchange=()=>state.hitPoint&&buildDecal());
+['ang','hgt'].forEach(id=>$(id).onchange=applyFields); // typed values are exact, not snapped
+$('angSnap').onchange=()=>{$('ang').value=snap(+$('ang').value,+$('angSnap').value);applyFields();};
+
+// ---- Snapping and exact placement ----
+const snap=(v,step)=>$('snapOn').checked&&step>0?Math.round(v/step)*step:v; // master switch
+function placeAt(hit){
+ state.hitNormal=hit.face.normal.clone();
+ if($('mode').value==='cyl'){
+  // Turn the click into angle + height, snap the angle, then rebuild the point.
+  const c=model.geometry.boundingBox.getCenter(new THREE.Vector3());
+  state.radius=Math.hypot(hit.point.x-c.x,hit.point.y-c.y);
+  const ang=THREE.MathUtils.radToDeg(Math.atan2(hit.point.y-c.y,hit.point.x-c.x));
+  $('ang').value=(snap((ang+360)%360,+$('angSnap').value)%360).toFixed(2);
+  $('hgt').value=hit.point.z.toFixed(2);
+  applyFields();
+ } else {state.hitPoint=hit.point.clone();buildDecal();}
+}
+// ---- Decal list: each decal keeps its own SVG, size, rotation and position ----
+let decals=[],active=-1;
+const FIELDS=['realWidth','rot','mode','ang','hgt','sizeMode','dpi'];
+function saveActive(){
+ if(active<0||!decals[active])return;
+ const d=decals[active];
+ FIELDS.forEach(f=>d[f]=$(f).value);
+ Object.assign(d,{hitPoint:state.hitPoint,hitNormal:state.hitNormal,radius:state.radius,mesh:decal});
+}
+function selectDecal(i){
+ if(i<0||i>=decals.length)return;
+ saveActive();active=i;
+ const d=decals[i];
+ svgShapes=d.shapes;
+ FIELDS.forEach(f=>{if(d[f]!=null)$(f).value=d[f];});
+ state.hitPoint=d.hitPoint??null;state.hitNormal=d.hitNormal??null;state.radius=d.radius??null;
+ decal=d.mesh??null;
+ refreshList();
+}
+function addDecal(name,shapes){
+ decals.push({name,shapes});
+ selectDecal(decals.length-1);
+ status(`${name} added. Click Place, then double-click the model.`);
+}
+function refreshList(){
+ const l=$('decalList');l.innerHTML='';
+ decals.forEach((d,i)=>{
+  l.add(new Option(`${i+1}. ${d.name}${d.hitPoint?'':' (not placed)'}`,i));
+  if(d.mesh)d.mesh.material.color.set(i===active?0xff8800:0x2288ff);
+ });
+ l.value=active;
+}
+$('decalList').onchange=e=>selectDecal(+e.target.value);
+$('delDecal').onclick=()=>{
+ if(active<0)return;
+ const d=decals[active];if(d.mesh)scene.remove(d.mesh);
+ decals.splice(active,1);active=-1;decal=null;
+ if(decals.length)selectDecal(decals.length-1);
+ else{svgShapes=null;state.hitPoint=null;refreshList();}
+ status('Decal removed. Click Cut pocket again to update the cuts.');
+};
+
+function applyFields(){
+ if($('mode').value!=='cyl'||state.radius==null)return;
+ const c=model.geometry.boundingBox.getCenter(new THREE.Vector3());
+ const a=THREE.MathUtils.degToRad(+$('ang').value);
+ state.hitPoint=new THREE.Vector3(c.x+state.radius*Math.cos(a),c.y+state.radius*Math.sin(a),+$('hgt').value);
+ buildDecal();
+}
+
+// ---- Build decal preview ----
+function buildDecal(){
+ if(decal)scene.remove(decal);
+ const g=new THREE.ShapeGeometry(svgShapes,12);
+ g.scale(1,-1,1); // SVG y is down
+ g.computeBoundingBox();
+ const bb=g.boundingBox,sz=bb.getSize(new THREE.Vector3()),ctr=bb.getCenter(new THREE.Vector3());
+ g.translate(-ctr.x,-ctr.y,0);
+ // Full-size width: typed in, or the file's own size from its DPI.
+ const realW=$('sizeMode').value==='native'?sz.x*25.4/+$('dpi').value:parseFloat($('realWidth').value);
+ const s=(scale??1)*realW/sz.x;
+ g.scale(s,s,1);
+ $('rot').value=snap(+$('rot').value,+$('rotSnap').value); // snapped value is used by the cut too
+ g.rotateZ(THREE.MathUtils.degToRad(parseFloat($('rot').value)));
+ if($('mode').value==='cyl')wrapCylinder(g);else placeFlat(g);
+ decal=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x2288ff,side:THREE.DoubleSide}));
+ scene.add(decal);saveActive();refreshList();
+ const w=(sz.x*s).toFixed(2),h=(sz.y*s).toFixed(2);
+ status(`Decal at model scale: ${w} x ${h} mm`);
+}
+function placeFlat(g){
+ const n=state.hitNormal.clone().normalize();
+ const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),n);
+ g.applyQuaternion(q);
+ const p=state.hitPoint.clone().addScaledVector(n,0.05);
+ g.translate(p.x,p.y,p.z);
+}
+function wrapCylinder(g){
+ // Axis is Z through the bounding-box centre; radius taken from the clicked point.
+ const c=model.geometry.boundingBox.getCenter(new THREE.Vector3());
+ const hp=state.hitPoint;
+ const r=Math.hypot(hp.x-c.x,hp.y-c.y)+0.05;
+ const a0=Math.atan2(hp.y-c.y,hp.x-c.x);
+ const pos=g.attributes.position;
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),y=pos.getY(i);
+  const a=a0+x/r; // arc length maps to angle (fixed: was mirrored)
+  pos.setXYZ(i,c.x+r*Math.cos(a),c.y+r*Math.sin(a),hp.z+y);
+ }
+ pos.needsUpdate=true;g.computeVertexNormals();
+}
+
+function loop(){requestAnimationFrame(loop);renderer.render(scene,camera);}loop();
+addEventListener('resize',()=>{camera.aspect=view.clientWidth/view.clientHeight;camera.updateProjectionMatrix();renderer.setSize(view.clientWidth,view.clientHeight);});
+</script>
+<script type="module" src="cut.js"></script>
+<script type="module" src="insert.js"></script>
+<script type="module" src="mold.js"></script>
+<script type="module" src="trace.js"></script>
+<script type="module" src="shapes.js"></script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+# Inlay Tool
+
+A browser app for adding decals to scale model rocket STLs. You place SVGs, PNGs, shapes or text on the model and it cuts a pocket with clearance. It then exports the flat insert, plus a forming mold and press so you can bend the insert to fit.
+
+## Running it
+
+The app uses JavaScript modules, so it has to be served over a local web server. Opening `index.html` directly won't work.
+
+```
+npx serve .
+# or
+python -m http.server 8000
+```
+
+Then open the address it prints (e.g. http://localhost:8000) in Chrome or Edge. In VS Code, the **Live Server** extension also works: right-click `index.html` and choose **Open with Live Server**.
+
+You need an internet connection, because Three.js, Manifold, ImageTracer and opentype.js load from a CDN.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `index.html` | UI, 3D view, STL loading, scale calibration, decal list, placement and snapping |
+| `cut.js` | Cuts the pocket with clearance (Manifold) and exports the cut STL |
+| `insert.js` | Flat insert STL/SVG, bend compensation, shrink flag, thickness advice, handling frame |
+| `mold.js` | Forming mold and optional top press |
+| `trace.js` | Traces PNGs and JPEGs into vector outlines |
+| `shapes.js` | Basic shapes and text from installed fonts or font files |
+
+## Workflow
+
+1. Load your STL. Use **Rotate to Z-up** if the rocket isn't standing along Z.
+2. **Calibrate**: double-click two points, then enter their real full-size distance in mm.
+3. Add decals from an SVG, a PNG, a basic shape or text.
+4. **Place**: double-click on the model. Snapping, the angle and height fields, and rotation set the exact position.
+5. **Cut pocket** cuts every placed decal, then **Download STL**.
+6. For each decal, download the insert, then the mold and press.
+
+Mouse controls: left-drag rotates the view, scroll zooms and right-drag pans. Double-click picks points on the model.
+
+## Status
+
+This is an untested first version. Expect some bugs on the first run, and check the browser console (F12) for errors.
