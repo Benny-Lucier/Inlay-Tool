@@ -22,9 +22,9 @@ You need an internet connection, because Three.js, Manifold, ImageTracer and ope
 |---|---|
 | `index.html` | UI, 3D view, STL loading, scale calibration, decal list, placement and snapping |
 | `cut.js` | Cuts the pocket with clearance (Manifold) and exports the cut STL |
-| `insert.js` | Flat insert STL/SVG, bend compensation, shrink flag, thickness advice, handling frame |
+| `insert.js` | Flat insert STL/SVG/3MF, colour parts, thin-detail check, bend compensation, shrink flag, thickness advice, handling frame |
 | `mold.js` | Forming mold and optional top press |
-| `trace.js` | Traces PNGs and JPEGs into vector outlines |
+| `trace.js` | Traces PNGs and JPEGs into vector outlines, in one colour or several (one body per colour) |
 | `shapes.js` | Basic shapes and text from installed fonts or font files |
 | `preview.js` | Preview tab: the cut model, inserts, frames, molds and presses laid out on the plate |
 
@@ -35,7 +35,7 @@ You need an internet connection, because Three.js, Manifold, ImageTracer and ope
 3. Add decals from an SVG, a PNG, a basic shape or text.
 4. **Place**: double-click on the model. Snapping, the angle and height fields, and rotation set the exact position.
 5. **Cut pocket** cuts every placed decal, then **Download STL**.
-6. For each decal, download the insert, then the mold and press.
+6. For each decal, download the insert, then the mold and press. For a colour decal use **Insert 3MF**: each colour is its own part, so you can give each a filament in Orca.
 7. Print every part at 100% in your slicer; the print scale is already applied, so clearances and thicknesses are real printed millimetres.
 
 Mouse controls: left-drag rotates the view, scroll zooms and right-drag pans. Double-click picks points on the model.

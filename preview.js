@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {cutAll,toGeometry} from './cut.js';
-import {buildInsert} from './insert.js';
+import {buildInsert,thinReport} from './insert.js';
 import {buildMold} from './mold.js';
 
 // Preview tab: shows the cut model and every printable part laid out on the plate,
@@ -44,7 +44,7 @@ function build(){
  const targets=$('pvScope').value==='sel'&&placed.includes(keep)?[keep]:placed;
  const mb=app.model.geometry.boundingBox;
  let x=mb.max.x+20; // parts run in a row beside the model, on the same bed
- const used=new Set(['model']), notes=[];
+ const used=new Set(['model']), notes=[], extra=new Map();
 
  // Put an object (or group) on the bed at the next free spot in the row.
  const place=obj=>{
@@ -60,11 +60,17 @@ function build(){
    app.selectDecal(i);
    const name=app.decals[i].name;
    if($('pvInsert').checked){
-    const {insert,frame}=buildInsert();
+    const {parts,colours}=buildInsert();
     const g=new THREE.Group();
-    g.add(meshOf(insert,'insert'));used.add('insert');
-    if(frame&&$('pvFrame').checked){g.add(meshOf(frame,'frame'));used.add('frame');}
+    for(const p of parts){
+     if(p.name==='Frame'){if(!$('pvFrame').checked)continue;g.add(meshOf(p.m,'frame'));used.add('frame');continue;}
+     if(parts.length===1||(p.name==='Insert')){g.add(meshOf(p.m,'insert'));used.add('insert');continue;}
+     // Colour decal parts keep their own colours.
+     g.add(new THREE.Mesh(toGeometry(p.m),mat(new THREE.Color(p.hex).getHex())));
+     extra.set(p.name,p.hex);
+    }
     place(g);
+    if(colours)thinReport(colours).forEach(t=>notes.push(`${name}: ${t}`));
    }
    if($('pvMold').checked||$('pvPress').checked){
     const r=buildMold();
@@ -88,7 +94,8 @@ function build(){
  if(!box.isEmpty())app.fit(box);
 
  $('pvLegend').innerHTML=[...used].filter(k=>k!=='model'||app.model.visible)
-  .map(k=>`<div><i style="background:#${PARTS[k].color.toString(16).padStart(6,'0')}"></i>${PARTS[k].label}</div>`).join('');
+  .map(k=>`<div><i style="background:#${PARTS[k].color.toString(16).padStart(6,'0')}"></i>${PARTS[k].label}</div>`).join('')
+  +[...extra].map(([n,h])=>`<div><i style="background:${h}"></i>${n} (insert colour)</div>`).join('');
  app.status(`Preview: ${targets.length} decal(s), ${group.children.length} part(s) on the plate.`+(notes.length?'\n'+notes.join('\n'):''));
 }
 

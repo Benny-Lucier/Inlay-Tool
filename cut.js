@@ -10,25 +10,40 @@ const app=window.app, $=id=>document.getElementById(id);
 let original=null;
 addEventListener('modelchanged',()=>{original=null;}); // new, turned or rescaled model
 
-// Decal outline at model scale, sized exactly like the preview.
-export function decalSection(){
+// Raw outline of a set of SVG shapes, in SVG units.
+function rawSection(shapes){
  const polys=[];
  const orient=(pts,cw)=>{
   const p=pts.map(v=>[v.x,-v.y]); // SVG y points down
   const isCw=THREE.ShapeUtils.isClockWise(p.map(([x,y])=>new THREE.Vector2(x,y)));
   return isCw===cw?p:p.reverse();
  };
- for(const sh of app.svgShapes){
+ for(const sh of shapes){
   const {shape,holes}=sh.extractPoints(12);
   polys.push(orient(shape,false));       // outlines counter-clockwise
   holes.forEach(h=>polys.push(orient(h,true))); // holes clockwise
  }
- let cs=new CrossSection(polys,'NonZero');
- const b=cs.bounds(), w=b.max[0]-b.min[0];
- cs=cs.translate([-(b.min[0]+b.max[0])/2,-(b.min[1]+b.max[1])/2]);
+ return new CrossSection(polys,'NonZero');
+}
+// Size and turn a section exactly like the preview, using the whole decal's bounds.
+function placeSection(cs,full){
+ const b=full.bounds(), w=b.max[0]-b.min[0];
  const realW=$('sizeMode').value==='native'?w*25.4/+$('dpi').value:parseFloat($('realWidth').value);
  const s=(app.scale??1)*realW/w;
- return cs.scale([s,s]).rotate(parseFloat($('rot').value));
+ return cs.translate([-(b.min[0]+b.max[0])/2,-(b.min[1]+b.max[1])/2]).scale([s,s]).rotate(parseFloat($('rot').value));
+}
+// Decal outline at model scale. Colour decals are traced per colour, so hairline gaps
+// between colours are closed to give one clean outline.
+export function decalSection(){
+ const full=rawSection(app.svgShapes);
+ const cs=placeSection(full,full);
+ return app.colors?cs.offset(0.03,'Miter').offset(-0.03,'Miter'):cs;
+}
+// Each colour's region at model scale (null for one-colour decals).
+export function colourSections(){
+ if(!app.colors)return null;
+ const full=rawSection(app.svgShapes);
+ return app.colors.filter(c=>c.shapes.length).map(c=>({name:c.name,hex:c.hex,cs:placeSection(rawSection(c.shapes),full)}));
 }
 
 // The solid that gets subtracted: outline + clearance, extruded to depth,
