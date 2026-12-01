@@ -5,19 +5,92 @@
 <title>Rocket Inlay Tool</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
- :root{color-scheme:dark;--panel:#1f2226;--bg:#2e3238;--fg:#e8eaed;--ok:#8fe39b}
- html,body{height:100%}
- body{margin:0;display:flex;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
- #ui{width:280px;flex:none;padding-block:12px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:12px;background:var(--panel);color:var(--fg);overflow:auto}
- #view{flex:1;position:relative;min-width:0;touch-action:none}
- @media (max-width:700px){
-  body{flex-direction:column-reverse}
-  #ui{width:auto;flex:1;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-  #view{flex:none;height:55%}
- }
- #ui label{display:block;margin-top:10px;font-size:13px}
- #ui input,#ui select,#ui button{width:100%;margin-top:4px}
- #status{margin-top:12px;font-size:12px;color:var(--ok);white-space:pre-wrap}
+/* Layout: slicer-style workspace. Top bar, left settings panel, 3D plate view with floating toolbar. */
+:root{
+ --bg:#f2f3f5;--panel:#ffffff;--panel-2:#f6f7f8;--line:#dfe1e5;--fg:#262e30;--muted:#6b7378;
+ --accent:#009688;--accent-fg:#ffffff;--accent-soft:#e0f2f0;--view:#e9ebee;--plate:#d4d7db;--grid:#b9bdc2;
+ --ok:#007a6e;--warn:#b26a00;--field:#ffffff;
+ --font:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+ --bg:#1e1e21;--panel:#2b2b2f;--panel-2:#323237;--line:#3e3e44;--fg:#eceded;--muted:#9a9ca1;
+ --accent:#009688;--accent-fg:#ffffff;--accent-soft:#17403c;--view:#38383d;--plate:#4a4a50;--grid:#5e5e65;
+ --ok:#4fd1c0;--warn:#f0b04a;--field:#24242a;color-scheme:dark}}
+:root[data-theme="dark"]{
+ --bg:#1e1e21;--panel:#2b2b2f;--panel-2:#323237;--line:#3e3e44;--fg:#eceded;--muted:#9a9ca1;
+ --accent:#009688;--accent-fg:#ffffff;--accent-soft:#17403c;--view:#38383d;--plate:#4a4a50;--grid:#5e5e65;
+ --ok:#4fd1c0;--warn:#f0b04a;--field:#24242a;color-scheme:dark}
+html,body{height:100%}
+body{margin:0;display:grid;grid-template-rows:auto 1fr;font:13px/1.4 var(--font);background:var(--bg);color:var(--fg)}
+*{box-sizing:border-box}
+button,input,select{font:inherit;color:inherit}
+
+/* Top bar */
+#topbar{display:flex;align-items:center;gap:4px;padding-block:0;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));height:44px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto}
+#brand{font-weight:700;letter-spacing:.02em;margin-right:16px;white-space:nowrap;display:flex;align-items:center;gap:8px}
+#brand i{width:18px;height:18px;border-radius:4px;background:var(--accent);display:inline-block}
+.tab{border:0;background:none;padding:12px 14px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent);font-weight:600}
+
+/* Workspace */
+#work{display:flex;min-height:0}
+#ui{width:300px;flex:none;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding-left:env(safe-area-inset-left,0px)}
+#view{flex:1;position:relative;min-width:0;touch-action:none;background:var(--view)}
+#view canvas{display:block}
+.pane[hidden]{display:none!important}
+
+/* Settings sections */
+details{border-bottom:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 14px;font-weight:600;background:var(--panel-2)}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";margin-left:auto;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
+details[open]>summary::after{transform:rotate(45deg)}
+summary .ic{width:16px;height:16px;color:var(--accent);flex:none}
+.body{padding:6px 14px 12px;display:grid;gap:2px}
+.row{display:grid;grid-template-columns:1fr 112px;align-items:center;gap:8px;min-height:30px}
+.row>span{color:var(--muted);font-size:12.5px}
+.row.wide{grid-template-columns:1fr}
+.row input[type=number],.row input[type=text],.row select{width:100%;height:26px;padding:0 6px;background:var(--field);border:1px solid var(--line);border-radius:3px;font-variant-numeric:tabular-nums}
+.row input:focus,.row select:focus{outline:none;border-color:var(--accent)}
+.check{display:flex;align-items:center;gap:8px;min-height:28px;font-size:12.5px;cursor:pointer}
+.check input{accent-color:var(--accent);margin:0}
+.btn{height:28px;padding:0 12px;border:1px solid var(--line);border-radius:3px;background:var(--panel);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.primary:hover{filter:brightness(1.08);color:var(--accent-fg)}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.btns .btn{flex:1}
+input[type=file]{font-size:12px;width:100%}
+input[type=range]{width:100%;accent-color:var(--accent)}
+#decalList{width:100%;border:1px solid var(--line);border-radius:3px;background:var(--field);padding:2px}
+#decalList option{padding:4px 6px}
+#decalList option:checked{background:var(--accent-soft);color:var(--fg)}
+#recThick{font-size:12px;padding:4px 0}
+.hint{color:var(--muted);font-size:12px;margin:2px 0 4px}
+#pngPreview{width:100%;max-height:120px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:3px;margin-top:4px}
+
+/* Floating toolbar over the view */
+#tools{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.18);max-width:calc(100% - 20px);overflow-x:auto;z-index:2}
+.tool{width:36px;height:36px;flex:none;display:grid;place-items:center;border:0;border-radius:4px;background:none;cursor:pointer;color:var(--fg);position:relative}
+.tool:hover,.tool[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.tool svg{width:20px;height:20px}
+.tool input{display:none}
+.sep{width:1px;margin:6px 4px;background:var(--line);flex:none}
+.tool[data-tip]:hover::after{content:attr(data-tip);position:fixed;transform:translate(-30%,34px);background:var(--fg);color:var(--panel);font-size:11px;padding:3px 7px;border-radius:3px;white-space:nowrap;pointer-events:none}
+
+/* Status and primary action, bottom of the view */
+#status{position:absolute;left:12px;bottom:12px;max-width:min(420px,calc(100% - 200px));padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:4px;font-size:12px;white-space:pre-wrap;box-shadow:0 2px 10px rgba(0,0,0,.15);z-index:2}
+#actions{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;z-index:2}
+#actions .btn{height:36px;padding:0 18px;font-weight:600}
+
+@media (max-width:700px){
+ #work{flex-direction:column-reverse}
+ #ui{width:auto;flex:1;border-right:0;border-top:1px solid var(--line);padding-right:env(safe-area-inset-right,0px)}
+ #view{flex:none;height:52%}
+ #status{max-width:calc(100% - 24px);bottom:58px}
+ #brand{margin-right:8px}
+}
+@media (prefers-reduced-motion:reduce){summary::after{transition:none}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/imagetracerjs@1.2.6/imagetracer_v1.2.6.js"></script>
 <script type="importmap">
@@ -26,68 +99,45 @@
 </script>
 </head>
 <body>
+<header id="topbar">
+ <div id="brand"><i></i>Inlay Tool</div>
+ <button class="tab" data-tab="prepare" aria-selected="true">Prepare</button>
+ <button class="tab" data-tab="add" aria-selected="false">Add decal</button>
+ <button class="tab" data-tab="export" aria-selected="false">Cut &amp; export</button>
+</header>
+<div id="work">
 <div id="ui">
- <label>Model (STL)<input type="file" id="stl" accept=".stl"></label>
- <button id="demo">Load demo rocket</button>
- <button id="zup">Rotate to Z-up</button>
- <label>Real distance between picked points (mm)<input type="number" id="realDist" value="1000"></label>
- <button id="calib">Calibrate: pick 2 points</button>
- <label>Decals (SVG, pick one or several)<input type="file" id="svg" accept=".svg" multiple></label>
- <label>Decal list (selected = orange)<select id="decalList" size="4"></select></label>
- <button id="delDecal">Remove selected decal</button>
- <label>Size from<select id="sizeMode"><option value="width">Real-world width</option><option value="native">File's own size (DPI)</option></select></label>
- <label>Decal real-world width (mm)<input type="number" id="realWidth" value="300"></label>
- <label>DPI (SVG: Inkscape 96, Illustrator 72)<input type="number" id="dpi" value="96"></label>
- <label>Placement mode<select id="mode"><option value="cyl">Wrap on body tube</option><option value="flat">Flat face</option></select></label>
- <label>Rotation (deg)<input type="number" id="rot" value="0"></label>
- <label><input type="checkbox" id="snapOn" checked style="width:auto"> Snapping on</label>
- <label>Rotation snap step (deg, 0 = off)<input type="number" id="rotSnap" value="90"></label>
- <button id="place">Place: click on model</button>
- <label>Angle around tube (deg, 0 = +X)<input type="number" id="ang" value="0" step="any"></label>
- <label>Height along tube (mm, model)<input type="number" id="hgt" value="0" step="any"></label>
- <label>Angle snap step (deg, 0 = off)<input type="number" id="angSnap" value="15"></label>
- <label>Pocket depth (mm)<input type="number" id="depth" value="1" step="0.1"></label>
- <label>Clearance per side (mm)<input type="number" id="tol" value="0.15" step="0.05"></label>
- <button id="cut">Cut pocket</button>
- <button id="reset">Undo cut</button>
- <button id="saveStl">Download STL</button>
- <label>Insert thickness (mm)<input type="number" id="thick" value="1" step="0.1"></label>
- <div id="recThick" style="font-size:12px;margin-top:4px"></div>
- <button id="useRec">Use recommended thickness</button>
- <label><input type="checkbox" id="frameOn" style="width:auto"> Add handling frame and grip tab</label>
- <label><input type="checkbox" id="neutral" checked style="width:auto"> Compensate for bending</label>
- <label><input type="checkbox" id="shrinkOn" style="width:auto"> Shrink insert (test option)</label>
- <label>Insert shrink per side (mm)<input type="number" id="shrink" value="0.05" step="0.01"></label>
- <button id="insStl">Download insert STL</button>
- <button id="insSvg">Download insert SVG</button>
- <label>Mold margin (mm)<input type="number" id="margin" value="5" step="1"></label>
- <label>Mold base thickness (mm)<input type="number" id="base" value="3" step="0.5"></label>
- <label>Overbend (mm)<input type="number" id="overbend" value="0.5" step="0.1"></label>
- <label><input type="checkbox" id="pressOn" style="width:auto"> Also make the top press</label>
- <button id="mold">Download mold STL</button>
- <label>Decal from PNG/JPEG<input type="file" id="png" accept="image/png,image/jpeg"></label>
- <label>Threshold<input type="range" id="thresh" min="0" max="255" value="128"></label>
- <label><input type="checkbox" id="invert" style="width:auto"> Invert (light art on dark)</label>
- <canvas id="pngPreview" style="width:100%;background:#fff;margin-top:6px"></canvas>
- <button id="trace">Trace and add decal</button>
- <label>Basic shape<select id="shapeType">
-  <option value="circle">Circle</option><option value="square">Square</option>
-  <option value="rect">Rectangle</option><option value="rrect">Rounded rectangle</option>
-  <option value="triangle">Triangle</option><option value="polygon">Polygon</option>
-  <option value="star">Star</option></select></label>
- <label>Sides / star points<input type="number" id="shapePts" value="5" min="3"></label>
- <label>Star inner radius (%)<input type="number" id="starInner" value="45"></label>
- <label>Rectangle width:height<input type="number" id="shapeAspect" value="2" step="0.1"></label>
- <button id="addShape">Add shape</button>
- <label>Text<input type="text" id="txt" value="USA"></label>
- <button id="loadFonts">Load my installed fonts</button>
- <label>Font<select id="fontList"></select></label>
- <label>Or a font file (.ttf/.otf)<input type="file" id="fontFile" accept=".ttf,.otf"></label>
- <label>Letter spacing (% of font size)<input type="number" id="spacing" value="0"></label>
- <button id="addText">Add text</button>
- <div id="status">Load an STL to begin.</div>
+<details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Model</summary><div class="body"><label class="row wide"><input type="file" id="stl" accept=".stl"></label><div class="btns"><button class="btn" id="demo">Load demo rocket</button><button class="btn" id="zup">Rotate to Z-up</button></div></div></details>
+<details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17L17 3l4 4L7 21z"/></svg>Scale calibration</summary><div class="body"><label class="row"><span>Real distance between points (mm)</span><input type="number" id="realDist" value="1000"></label><p class="hint">Press Calibrate, then double-click two points on the model.</p><div class="btns"><button class="btn" id="calib">Calibrate: pick 2 points</button></div></div></details>
+<details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Decals</summary><div class="body"><select id="decalList" size="5"></select><div class="btns"><button class="btn" id="delDecal">Remove selected</button></div></div></details>
+<details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg>Placement</summary><div class="body"><label class="row"><span>Size from</span><select id="sizeMode"><option value="width">Real width</option><option value="native">File DPI</option></select></label><label class="row"><span>Real-world width (mm)</span><input type="number" id="realWidth" value="300"></label><label class="row"><span>DPI (Inkscape 96, AI 72)</span><input type="number" id="dpi" value="96"></label><label class="row"><span>Placement mode</span><select id="mode"><option value="cyl">Wrap on tube</option><option value="flat">Flat face</option></select></label><label class="row"><span>Angle around tube (°)</span><input type="number" id="ang" value="0" step="any"></label><label class="row"><span>Height along tube (mm)</span><input type="number" id="hgt" value="0" step="any"></label><label class="row"><span>Rotation (°)</span><input type="number" id="rot" value="0"></label><label class="check"><input type="checkbox" id="snapOn" checked> Snapping on</label><label class="row"><span>Angle snap step (°)</span><input type="number" id="angSnap" value="15"></label><label class="row"><span>Rotation snap step (°)</span><input type="number" id="rotSnap" value="90"></label><div class="btns"><button class="btn" id="place">Place on model</button></div></div></details>
+<details class="pane" data-pane="add" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l6-14 4 9 2-4 4 9z"/></svg>SVG files</summary><div class="body"><label class="row wide"><input type="file" id="svg" accept=".svg" multiple></label><p class="hint">Pick one or several SVGs.</p></div></details>
+<details class="pane" data-pane="add" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/></svg>PNG / JPEG trace</summary><div class="body"><label class="row wide"><input type="file" id="png" accept="image/png,image/jpeg"></label><label class="row"><span>Threshold</span><input type="range" id="thresh" min="0" max="255" value="128"></label><label class="check"><input type="checkbox" id="invert"> Invert (light art on dark)</label><canvas id="pngPreview"></canvas><div class="btns"><button class="btn" id="trace">Trace and add</button></div></div></details>
+<details class="pane" data-pane="add" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="9" r="4"/><path d="M14 20l4-8 4 8z"/></svg>Basic shapes</summary><div class="body"><label class="row"><span>Shape</span><select id="shapeType"><option value="circle">Circle</option><option value="square">Square</option><option value="rect">Rectangle</option><option value="rrect">Rounded rect</option><option value="triangle">Triangle</option><option value="polygon">Polygon</option><option value="star">Star</option></select></label><label class="row"><span>Sides / points</span><input type="number" id="shapePts" value="5" min="3"></label><label class="row"><span>Star inner radius (%)</span><input type="number" id="starInner" value="45"></label><label class="row"><span>Rectangle width:height</span><input type="number" id="shapeAspect" value="2" step="0.1"></label><div class="btns"><button class="btn" id="addShape">Add shape</button></div></div></details>
+<details class="pane" data-pane="add" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Text</summary><div class="body"><label class="row"><span>Text</span><input type="text" id="txt" value="USA"></label><div class="btns"><button class="btn" id="loadFonts">Load installed fonts</button></div><label class="row"><span>Font</span><select id="fontList"></select></label><label class="row wide"><span>Or a font file (.ttf / .otf)</span><input type="file" id="fontFile" accept=".ttf,.otf"></label><label class="row"><span>Letter spacing (%)</span><input type="number" id="spacing" value="0"></label><div class="btns"><button class="btn" id="addText">Add text</button></div></div></details>
+<details class="pane" data-pane="export" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M6 18L18 6"/><circle cx="6" cy="6" r="2"/></svg>Pocket</summary><div class="body"><label class="row"><span>Pocket depth (mm)</span><input type="number" id="depth" value="1" step="0.1"></label><label class="row"><span>Clearance per side (mm)</span><input type="number" id="tol" value="0.15" step="0.05"></label><div class="btns"><button class="btn" id="saveStl">Download cut model STL</button></div></div></details>
+<details class="pane" data-pane="export" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M8 12h8"/></svg>Insert</summary><div class="body"><label class="row"><span>Insert thickness (mm)</span><input type="number" id="thick" value="1" step="0.1"></label><div id="recThick"></div><div class="btns"><button class="btn" id="useRec">Use recommended thickness</button></div><label class="check"><input type="checkbox" id="neutral" checked> Compensate for bending</label><label class="check"><input type="checkbox" id="shrinkOn"> Shrink insert (test)</label><label class="row"><span>Shrink per side (mm)</span><input type="number" id="shrink" value="0.05" step="0.01"></label><label class="check"><input type="checkbox" id="frameOn"> Handling frame and grip tab</label><div class="btns"><button class="btn" id="insStl">Insert STL</button><button class="btn" id="insSvg">Insert SVG</button></div></div></details>
+<details class="pane" data-pane="export" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18M5 18c0-6 3-9 7-9s7 3 7 9"/></svg>Mold and press</summary><div class="body"><label class="row"><span>Mold margin (mm)</span><input type="number" id="margin" value="5" step="1"></label><label class="row"><span>Base thickness (mm)</span><input type="number" id="base" value="3" step="0.5"></label><label class="row"><span>Overbend (mm)</span><input type="number" id="overbend" value="0.5" step="0.1"></label><label class="check"><input type="checkbox" id="pressOn"> Also make the top press</label><div class="btns"><button class="btn" id="mold">Download mold STL</button></div></div></details>
 </div>
-<div id="view"></div>
+<div id="view">
+ <div id="tools">
+  <label class="tool" data-tip="Open STL" aria-label="Open STL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6l2 2h10v10H3z"/></svg><input type="file" id="stlTool" accept=".stl"></label>
+  <button class="tool" id="demoTool" data-tip="Demo rocket" aria-label="Demo rocket"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c3 3 4 7 4 11v5H8v-5c0-4 1-8 4-11z"/><path d="M8 15l-3 4h3M16 15l3 4h-3"/></svg></button>
+  <button class="tool" id="zupTool" data-tip="Rotate to Z-up" aria-label="Rotate to Z-up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M7 9l5-5 5 5"/></svg></button>
+  <span class="sep"></span>
+  <button class="tool" id="calibTool" data-tip="Calibrate scale" aria-label="Calibrate scale"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>
+  <button class="tool" id="placeTool" data-tip="Place decal" aria-label="Place decal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-6-6-11a6 6 0 0112 0c0 5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg></button>
+  <button class="tool" id="snapTool" data-tip="Snapping" aria-label="Snapping" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v8a6 6 0 0012 0V3"/><path d="M6 7h4M14 7h4"/></svg></button>
+  <span class="sep"></span>
+  <label class="tool" data-tip="Add SVG" aria-label="Add SVG"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l6-14 4 9 2-4 4 9z"/></svg><input type="file" id="svgTool" accept=".svg" multiple></label>
+  <button class="tool" id="delTool" data-tip="Remove decal" aria-label="Remove decal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+  <span class="sep"></span>
+  <button class="tool" id="reset" data-tip="Undo cut" aria-label="Undo cut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
+ </div>
+ <div id="status">Load an STL to begin.</div>
+ <div id="actions"><button class="btn primary" id="cut">Cut pocket</button></div>
+</div>
+</div>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -99,7 +149,8 @@ const view=$('view');
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(view.clientWidth,view.clientHeight);
 view.appendChild(renderer.domElement);
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x333333);
+const scene=new THREE.Scene();
+let plate=null,grid=null;
 const camera=new THREE.PerspectiveCamera(45,view.clientWidth/view.clientHeight,0.1,10000);
 camera.up.set(0,0,1);camera.position.set(200,200,200);
 const controls=new OrbitControls(camera,renderer.domElement);
@@ -119,7 +170,7 @@ $('stl').onchange=e=>{
  f.arrayBuffer().then(buf=>{
   const g=new STLLoader().parse(buf);g.computeVertexNormals();
   if(model)scene.remove(model);
-  model=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xbbbbbb}));
+  model=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xc9cdd1,roughness:.6,side:THREE.DoubleSide}));
   scene.add(model);frame();status('Model loaded. Calibrate scale next.');
  });
 };
@@ -128,6 +179,13 @@ function frame(){
  model.geometry.computeBoundingBox();
  const b=model.geometry.boundingBox,c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()).length();
  controls.target.copy(c);camera.position.copy(c).add(new THREE.Vector3(s,s,s*0.6));controls.update();
+ // Build plate under the model, like a slicer bed.
+ if(plate){scene.remove(plate);scene.remove(grid);}
+ const size=Math.ceil(Math.max(b.max.x-b.min.x,b.max.y-b.min.y,120)*1.6/10)*10;
+ plate=new THREE.Mesh(new THREE.PlaneGeometry(size,size),new THREE.MeshBasicMaterial({color:0x4a4a50}));
+ plate.position.set(c.x,c.y,b.min.z-0.3);
+ grid=new THREE.GridHelper(size,size/10);grid.rotation.x=Math.PI/2;grid.position.set(c.x,c.y,b.min.z-0.2);
+ scene.add(plate,grid);themeView();
 }
 
 // ---- Picking ----
@@ -155,12 +213,13 @@ function pick(ev){
 
 // ---- Demo rocket: a closed body tube + nose cone (25 mm tube, Z-up) ----
 function loadDemo(){
- const r=12.5,body=200,nose=60,pts=[new THREE.Vector2(0,body+nose)];
- for(let i=1;i<=24;i++){const t=i/24;pts.push(new THREE.Vector2(r*Math.sqrt(1-(1-t)*(1-t)),body+nose*(1-t)));}
- pts.push(new THREE.Vector2(r,0),new THREE.Vector2(0,0));
+ // Profile runs bottom to top so the faces point outward.
+ const r=12.5,body=200,nose=60,pts=[new THREE.Vector2(0,0),new THREE.Vector2(r,0)];
+ for(let i=0;i<24;i++){const t=i/24;pts.push(new THREE.Vector2(r*Math.sqrt(1-t*t),body+nose*t));}
+ pts.push(new THREE.Vector2(0,body+nose));
  const g=new THREE.LatheGeometry(pts,96);g.rotateX(Math.PI/2);g.computeVertexNormals();
  if(model)scene.remove(model);
- model=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xbbbbbb}));
+ model=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xc9cdd1,roughness:.6,side:THREE.DoubleSide}));
  scene.add(model);frame();
  status('Demo rocket loaded: 25 mm body tube, 260 mm long.\nAdd a decal, press Place, then double-click (or double-tap) the tube.');
 }
@@ -269,7 +328,7 @@ function buildDecal(){
  $('rot').value=snap(+$('rot').value,+$('rotSnap').value); // snapped value is used by the cut too
  g.rotateZ(THREE.MathUtils.degToRad(parseFloat($('rot').value)));
  if($('mode').value==='cyl')wrapCylinder(g);else placeFlat(g);
- decal=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x2288ff,side:THREE.DoubleSide}));
+ decal=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x2288ff,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
  scene.add(decal);saveActive();refreshList();
  const w=(sz.x*s).toFixed(2),h=(sz.y*s).toFixed(2);
  status(`Decal at model scale: ${w} x ${h} mm`);
@@ -296,6 +355,29 @@ function wrapCylinder(g){
  pos.needsUpdate=true;g.computeVertexNormals();
 }
 
+
+// ---- Slicer-style UI wiring: tabs and toolbar buttons mirror the panel controls ----
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+ document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===t));
+ document.querySelectorAll('.pane').forEach(p=>p.hidden=p.dataset.pane!==t.dataset.tab);
+});
+document.querySelectorAll('.pane').forEach(p=>p.hidden=p.dataset.pane!=='prepare');
+const relay=(from,to)=>$(from).onclick=()=>$(to).click();
+relay('demoTool','demo');relay('zupTool','zup');relay('calibTool','calib');relay('placeTool','place');relay('delTool','delDecal');
+const fileRelay=(from,to)=>$(from).onchange=e=>{const dt=new DataTransfer();[...e.target.files].forEach(f=>dt.items.add(f));$(to).files=dt.files;$(to).dispatchEvent(new Event('change'));e.target.value='';};
+fileRelay('stlTool','stl');fileRelay('svgTool','svg');
+$('snapTool').onclick=()=>{$('snapOn').checked=!$('snapOn').checked;$('snapOn').dispatchEvent(new Event('change'));};
+$('snapOn').addEventListener('change',()=>$('snapTool').setAttribute('aria-pressed',$('snapOn').checked));
+
+// Viewport colours follow the page theme.
+function themeView(){
+ const css=getComputedStyle(document.documentElement);
+ scene.background=new THREE.Color(css.getPropertyValue('--view').trim());
+ if(plate){plate.material.color.set(css.getPropertyValue('--plate').trim());grid.material.color.set(css.getPropertyValue('--grid').trim());}
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',themeView);
+new MutationObserver(themeView).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+themeView();
 function loop(){requestAnimationFrame(loop);renderer.render(scene,camera);}loop();
 
 // Open in a working state: demo rocket with an example star decal on the tube.
@@ -308,7 +390,7 @@ loadDemo();
  placeAt({point:new THREE.Vector3(12.5,0,120),face:{normal:new THREE.Vector3(1,0,0)}});
  status('Demo rocket with an example star decal.\nDrag to orbit. Edit the angle, height or rotation fields, or add your own decals.');
 }
-addEventListener('resize',()=>{camera.aspect=view.clientWidth/view.clientHeight;camera.updateProjectionMatrix();renderer.setSize(view.clientWidth,view.clientHeight);});
+new ResizeObserver(()=>{camera.aspect=view.clientWidth/view.clientHeight;camera.updateProjectionMatrix();renderer.setSize(view.clientWidth,view.clientHeight);}).observe(view);
 </script>
 <script type="module" src="cut.js"></script>
 <script type="module" src="insert.js"></script>
