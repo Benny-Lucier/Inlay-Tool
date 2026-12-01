@@ -383,6 +383,9 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
 });
 document.querySelectorAll('.pane').forEach(p=>p.hidden=p.dataset.pane!=='prepare');
 // The geometry engine loads from the web; say so if Preview can't start.
+$('cut').addEventListener('click',()=>{
+ if(!window.cutReady)status('Cutting needs the geometry engine (Manifold), which could not load here.\nRun the tool locally from the repo to cut pockets.');
+});
 document.querySelector('.tab[data-tab="preview"]').addEventListener('click',()=>{
  if(!window.previewReady)status('Preview needs the geometry engine (Manifold), which could not load here.\nRun the tool locally from the repo to see the cut model, inserts and molds.');
 });

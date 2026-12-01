@@ -5,6 +5,7 @@ import Module from 'https://cdn.jsdelivr.net/npm/manifold-3d@2.5.1/manifold.js';
 
 const wasm=await Module(); wasm.setup();
 export const {Manifold,CrossSection,Mesh}=wasm;
+window.cutReady=true;
 const app=window.app, $=id=>document.getElementById(id);
 let original=null;
 
