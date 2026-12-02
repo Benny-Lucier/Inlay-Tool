@@ -75,11 +75,34 @@ function wallLeft(geom){
  return worst;
 }
 
-// The solid that gets subtracted: outline + clearance, extruded to depth,
-// plus 1 mm above the surface so the cut opens cleanly.
-function pocketSolid(){
- const tol=+$('tol').value, depth=pocketDepth(), over=1;
- let p=Manifold.extrude(decalSection().offset(tol,'Round'),depth+over);
+// How far the cut reaches above the base surface. Normally 1 mm, so the cut opens cleanly.
+// When the decal takes the model's shape, it reaches past everything above the base inside the
+// decal's footprint (bumps, raised details), so all of it becomes part of the decal.
+const conform=()=>$('conform').checked;
+function reach(cs){
+ if(!conform())return 1;
+ const g=original??app.model.geometry, pos=g.attributes.position, hp=app.hitPoint, b=cs.bounds();
+ g.computeBoundingBox();
+ if($('mode').value!=='cyl'){ // flat: as far as the model goes along the face normal
+  const n=app.hitNormal.clone().normalize();let mx=0;
+  for(let i=0;i<pos.count;i++){const d=(pos.getX(i)-hp.x)*n.x+(pos.getY(i)-hp.y)*n.y+(pos.getZ(i)-hp.z)*n.z;if(d>mx)mx=d;}
+  return mx+1;
+ }
+ const c=g.boundingBox.getCenter(new THREE.Vector3());
+ const r=Math.hypot(hp.x-c.x,hp.y-c.y), a0=Math.atan2(hp.y-c.y,hp.x-c.x);
+ const z0=hp.z+b.min[1]-1, z1=hp.z+b.max[1]+1, half=(Math.max(-b.min[0],b.max[0])+1)/r; // footprint + 1 mm
+ let mx=r;
+ for(let i=0;i<pos.count;i++){
+  const z=pos.getZ(i);if(z<z0||z>z1)continue;
+  const x=pos.getX(i)-c.x,y=pos.getY(i)-c.y,da=Math.atan2(y,x)-a0;
+  if(Math.abs(Math.atan2(Math.sin(da),Math.cos(da)))>half)continue;
+  mx=Math.max(mx,Math.hypot(x,y));
+ }
+ return mx-r+1;
+}
+// A section extruded from depth below the base surface up to `over` above it, put on the model.
+function solidFor(cs,depth,over){
+ let p=Manifold.extrude(cs,depth+over);
  const hp=app.hitPoint;
  if($('mode').value==='cyl'){
   const c=app.model.geometry.boundingBox.getCenter(new THREE.Vector3());
@@ -89,7 +112,10 @@ function pocketSolid(){
    const rr=r-depth+v[2];  // floor of the pocket sits at r - depth
    const z=hp.z+v[1];
    v[0]=c.x+rr*Math.cos(a); v[1]=c.y+rr*Math.sin(a); v[2]=z;
-  });
+  }).asOriginal();
+  // asOriginal: the refined floor still counts as one flat face, so after the cut Manifold would
+  // merge it back into a few long triangles that sit below the curved floor (streaks in the slicer).
+  // Starting fresh groups faces by their real, curved shape instead.
  } else {
   const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),app.hitNormal.clone().normalize());
   const m=new THREE.Matrix4().compose(hp,q,new THREE.Vector3(1,1,1));
@@ -97,8 +123,68 @@ function pocketSolid(){
  }
  return p;
 }
+// The solid that gets subtracted: outline + clearance, from the pocket floor up past the surface.
+function pocketSolid(){
+ const cs=decalSection();
+ return solidFor(cs.offset(+$('tol').value,'Round'),pocketDepth(),reach(cs));
+}
 
-function toManifold(geo){
+// The flat-printed insert for the selected decal when it takes the model's shape: what the model has
+// inside each outline, from `t` below the base surface up (bumps included), unrolled flat. The bottom
+// is flat at z=0 and the top carries the surface relief, so once bent into the pocket it sits flush.
+// sections: [{name,hex,cs}] outlines at model scale before bend compensation; k: bend factor along x.
+export function conformParts(sections,t,k=1){
+ const base=toManifold(original??app.model.geometry), over=reach(decalSection()), hp=app.hitPoint;
+ let unroll;
+ if($('mode').value==='cyl'){
+  const c=app.model.geometry.boundingBox.getCenter(new THREE.Vector3());
+  const r=Math.hypot(hp.x-c.x,hp.y-c.y), a0=Math.atan2(hp.y-c.y,hp.x-c.x);
+  unroll=m=>m.warp(v=>{
+   const x=v[0]-c.x,y=v[1]-c.y,da=Math.atan2(y,x)-a0;
+   v[0]=Math.atan2(Math.sin(da),Math.cos(da))*r*k; // angle back to arc length (k: neutral-axis bend factor)
+   v[1]=v[2]-hp.z;
+   v[2]=Math.hypot(x,y)-(r-t);                    // height above the insert's flat bottom
+  });
+ } else {
+  const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),app.hitNormal.clone().normalize());
+  const inv=new THREE.Matrix4().compose(hp,q,new THREE.Vector3(1,1,1)).invert();
+  unroll=m=>m.transform(Array.from(inv.elements)).translate([0,0,t]);
+ }
+ let taken=null;const out=[];
+ for(const s of sections){ // no overlaps between colours
+  let m=base.intersect(solidFor(s.cs,t,over));
+  if(taken)m=m.subtract(taken);
+  taken=taken?taken.add(m):m;
+  if(!m.isEmpty())out.push({name:s.name,hex:s.hex,m:unroll(m)});
+ }
+ return out;
+}
+
+// The decals as parts shaped by the model: what the model has inside each outline, from the pocket
+// floor up, including any bumps. Placed where they sit on the model, for loading into Orca with the
+// body as one multi-part object. One part per colour for colour decals.
+export function decalBodies(){
+ const placed=app.decals.map((d,i)=>d.hitPoint?i:-1).filter(i=>i>=0), keep=app.active, out=[];
+ const base=toManifold(original??app.model.geometry);
+ try{
+  for(const i of placed){
+   app.selectDecal(i);
+   const cs=decalSection(), over=reach(cs), depth=pocketDepth(), name=app.decals[i].name;
+   const cols=colourSections();
+   if(!cols){out.push({name,hex:'#ff8a1f',m:base.intersect(solidFor(cs,depth,over))});continue;}
+   let taken=null;
+   for(const c of cols){ // no overlaps between colours
+    let m=base.intersect(solidFor(c.cs,depth,over));
+    if(taken)m=m.subtract(taken);
+    taken=taken?taken.add(m):m;
+    if(!m.isEmpty())out.push({name:`${name} ${c.name}`,hex:c.hex,m});
+   }
+  }
+ }finally{app.selectDecal(keep);}
+ return out;
+}
+
+export function toManifold(geo){
  let g=geo.clone(); g.deleteAttribute('normal'); g=mergeVertices(g,1e-4);
  const mesh=new Mesh({numProp:3,
   vertProperties:new Float32Array(g.attributes.position.array),

@@ -38,6 +38,11 @@ button,input,select{font:inherit;color:inherit}
 #view{flex:1;position:relative;min-width:0;touch-action:none;background:var(--view)}
 #view canvas{display:block}
 .pane[hidden]{display:none!important}
+.seg{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;margin:2px 0 10px}
+.seg button{flex:1;height:28px;border:0;border-right:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;font:inherit}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.src[hidden]{display:none}
 #colSwatches{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
 .sw{display:flex;align-items:center;gap:6px;padding:3px 8px 3px 4px;border:1px solid var(--line);border-radius:3px;background:var(--panel);cursor:pointer;font-size:12px}
 .sw i{width:16px;height:16px;border-radius:2px;border:1px solid var(--line)}
@@ -108,9 +113,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <body>
 <header id="topbar">
  <div id="brand"><i></i>Inlay Tool</div>
- <button class="tab" data-tab="prepare" aria-selected="true">Prepare</button>
- <button class="tab" data-tab="add" aria-selected="false">Add decal</button>
- <button class="tab" data-tab="export" aria-selected="false">Cut &amp; export</button>
+ <button class="tab" data-tab="prepare" aria-selected="true">1 · Model</button>
+ <button class="tab" data-tab="add" aria-selected="false">2 · Decals</button>
+ <button class="tab" data-tab="export" aria-selected="false">3 · Cut &amp; export</button>
  <button class="tab" data-tab="preview" aria-selected="false">Preview</button>
  <span style="flex:1"></span>
  <button class="btn" id="saveProj">Save project</button>
@@ -118,18 +123,15 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 </header>
 <div id="work">
 <div id="ui">
-<details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Model</summary><div class="body"><label class="row wide"><input type="file" id="stl" accept=".stl"></label><label class="row"><span>Print scale (%)</span><input type="number" id="printScale" value="100" step="any" min="0.1"></label><p class="hint">The size you print at, applied as the model loads. 1:200 export at 175%: 175. Fusion file that came in ×10: 17.5. Then print every part at 100%.</p><div id="printSize" class="hint"></div><div class="btns"><button class="btn" id="demo">Load demo rocket</button><button class="btn" id="zup">Rotate to Z-up</button></div></div></details>
-<details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17L17 3l4 4L7 21z"/></svg>Scale calibration</summary><div class="body"><label class="row"><span>Real distance (mm, full-size rocket)</span><input type="number" id="realDist" value="1000"></label><label class="row"><span>Pick</span><select id="measPick"><option value="point">Points</option><option value="face">Flat faces</option></select></label><label class="check"><input type="checkbox" id="measSnap" checked> Snap to corners and edges</label><label class="check"><input type="checkbox" id="measAxis"> Measure along the rocket axis only</label><p class="hint">Press Calibrate, then double-click two spots. Ctrl+double-click picks a flat face; two parallel faces measure plane to plane. Alt+double-click skips snapping for that click.</p><div class="btns"><button class="btn" id="calib">Calibrate: pick 2</button></div><div id="measOut" class="hint"></div></div></details>
-<details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Decals</summary><div class="body"><select id="decalList" size="5"></select><div class="btns"><button class="btn" id="delDecal">Remove selected</button></div></div></details>
-<details class="pane" data-pane="prepare" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg>Placement</summary><div class="body"><label class="row"><span>Size from</span><select id="sizeMode"><option value="width">Real width</option><option value="native">File DPI</option></select></label><label class="row"><span>Real-world width (mm)</span><input type="number" id="realWidth" value="300"></label><label class="row"><span>DPI (Inkscape 96, AI 72)</span><input type="number" id="dpi" value="96"></label><label class="row"><span>Placement mode</span><select id="mode"><option value="cyl">Wrap on tube</option><option value="flat">Flat face</option></select></label><label class="row"><span>Angle around tube (°)</span><input type="number" id="ang" value="0" step="any"></label><label class="row"><span>Height along tube (mm)</span><input type="number" id="hgt" value="0" step="any"></label><label class="row"><span>Rotation (°)</span><input type="number" id="rot" value="0"></label><label class="check"><input type="checkbox" id="snapOn" checked> Snapping on</label><label class="row"><span>Angle snap step (°)</span><input type="number" id="angSnap" value="15"></label><label class="row"><span>Rotation snap step (°)</span><input type="number" id="rotSnap" value="90"></label><div class="btns"><button class="btn" id="place">Place on model</button></div><label class="row"><span>Copy every (°)</span><input type="number" id="dupStep" value="180" step="any"></label><label class="row"><span>Copies</span><input type="number" id="dupCount" value="1" min="1" max="35"></label><div class="btns"><button class="btn" id="dupDecal">Copy around tube</button></div></div></details>
-<details class="pane" data-pane="add" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l6-14 4 9 2-4 4 9z"/></svg>SVG files</summary><div class="body"><label class="row wide"><input type="file" id="svg" accept=".svg" multiple></label><p class="hint">Pick one or several SVGs.</p></div></details>
-<details class="pane" data-pane="add" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/></svg>PNG / JPEG trace</summary><div class="body"><label class="row wide"><input type="file" id="png" accept="image/png,image/jpeg"></label><label class="row"><span>Threshold</span><input type="range" id="thresh" min="0" max="255" value="128"></label><label class="check"><input type="checkbox" id="invert"> Invert (light art on dark)</label><label class="check"><input type="checkbox" id="colourOn"> Trace in colour (one body per colour)</label><label class="row"><span>Number of colours</span><input type="number" id="colCount" value="3" min="2" max="8"></label><div id="colSwatches"></div><canvas id="pngPreview"></canvas><div class="btns"><button class="btn" id="trace">Trace and add</button></div></div></details>
-<details class="pane" data-pane="add" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="9" r="4"/><path d="M14 20l4-8 4 8z"/></svg>Basic shapes</summary><div class="body"><label class="row"><span>Shape</span><select id="shapeType"><option value="circle">Circle</option><option value="square">Square</option><option value="rect">Rectangle</option><option value="rrect">Rounded rect</option><option value="triangle">Triangle</option><option value="polygon">Polygon</option><option value="star">Star</option></select></label><label class="row"><span>Sides / points</span><input type="number" id="shapePts" value="5" min="3"></label><label class="row"><span>Star inner radius (%)</span><input type="number" id="starInner" value="45"></label><label class="row"><span>Rectangle width:height</span><input type="number" id="shapeAspect" value="2" step="0.1"></label><div class="btns"><button class="btn" id="addShape">Add shape</button></div></div></details>
-<details class="pane" data-pane="add" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Text</summary><div class="body"><label class="row"><span>Text</span><input type="text" id="txt" value="USA"></label><div class="btns"><button class="btn" id="loadFonts">Load installed fonts</button></div><label class="row"><span>Font</span><select id="fontList"></select></label><label class="row wide"><span>Or a font file (.ttf / .otf)</span><input type="file" id="fontFile" accept=".ttf,.otf"></label><label class="row"><span>Letter spacing (%)</span><input type="number" id="spacing" value="0"></label><div class="btns"><button class="btn" id="addText">Add text</button></div></div></details>
-<details class="pane" data-pane="export" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M6 18L18 6"/><circle cx="6" cy="6" r="2"/></svg>Pocket</summary><div class="body"><label class="row"><span>Pocket depth (mm)</span><input type="number" id="depth" value="1" step="0.1"></label><label class="row"><span>Clearance per side (mm)</span><input type="number" id="tol" value="0.15" step="0.05"></label><label class="row"><span>Glue allowance (mm)</span><input type="number" id="glue" value="0.05" step="0.01"></label><label class="row"><span>Warn if wall left under (mm)</span><input type="number" id="minWall" value="1" step="0.1"></label><p class="hint">Test coupon: a flat plate with one pocket per clearance (1 dot, 2 dots…) and matching inserts.</p><label class="row"><span>Coupon clearances (mm)</span><input type="text" id="coupClear" value="0.05, 0.1, 0.15, 0.2"></label><label class="row"><span>Coupon shape</span><select id="coupShape"><option value="star">10 mm star</option><option value="decal">Selected decal</option></select></label><div class="btns"><button class="btn" id="coupon">Download test coupon</button></div><div class="btns"><button class="btn" id="saveStl">Download cut model STL</button></div></div></details>
-<details class="pane" data-pane="export" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M8 12h8"/></svg>Insert</summary><div class="body"><label class="row"><span>Insert thickness (mm)</span><input type="number" id="thick" value="1" step="0.1"></label><div id="recThick"></div><div class="btns"><button class="btn" id="useRec">Use recommended thickness</button></div><label class="check"><input type="checkbox" id="neutral" checked> Compensate for bending</label><label class="check"><input type="checkbox" id="shrinkOn"> Shrink insert (test)</label><label class="row"><span>Shrink per side (mm)</span><input type="number" id="shrink" value="0.05" step="0.01"></label><label class="check"><input type="checkbox" id="frameOn"> Handling frame and grip tab</label><label class="row"><span>Nozzle (mm)</span><input type="number" id="nozzle" value="0.4" step="0.05"></label><p class="hint">Colour decals only:</p><label class="row"><span>Colour layer depth (mm)</span><input type="number" id="colDepth" value="0.6" step="0.1"></label><label class="check"><input type="checkbox" id="colFull"> Colour through the full thickness</label><div class="btns"><button class="btn" id="insStl">Insert STL</button><button class="btn" id="insSvg">Insert SVG</button><button class="btn primary" id="ins3mf">Insert 3MF</button></div></div></details>
-<details class="pane" data-pane="export" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18M5 18c0-6 3-9 7-9s7 3 7 9"/></svg>Mold and press</summary><div class="body"><label class="row"><span>Mold margin (mm)</span><input type="number" id="margin" value="5" step="1"></label><label class="row"><span>Base thickness (mm)</span><input type="number" id="base" value="3" step="0.5"></label><label class="row"><span>Overbend (mm)</span><input type="number" id="overbend" value="0.5" step="0.1"></label><label class="check"><input type="checkbox" id="pressOn"> Also make the top press</label><div class="btns"><button class="btn" id="mold">Download mold STL</button></div></div></details>
-<details class="pane" data-pane="preview" open><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Parts preview</summary><div class="body">
+<details class="pane" data-pane="prepare"><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Model</summary><div class="body"><label class="row wide"><input type="file" id="stl" accept=".stl"></label><label class="row"><span>Print scale (%)</span><input type="number" id="printScale" value="100" step="any" min="0.1"></label><p class="hint">The size you print at, applied as the model loads. 1:200 export at 175%: 175. Fusion file that came in ×10: 17.5. Then print every part at 100%.</p><div id="printSize" class="hint"></div><div class="btns"><button class="btn" id="demo">Load demo rocket</button><button class="btn" id="zup">Rotate to Z-up</button></div></div></details>
+<details class="pane" data-pane="prepare"><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17L17 3l4 4L7 21z"/></svg>Scale calibration</summary><div class="body"><label class="row"><span>Real distance (mm, full-size rocket)</span><input type="number" id="realDist" value="1000"></label><label class="row"><span>Pick</span><select id="measPick"><option value="point">Points</option><option value="face">Flat faces</option></select></label><label class="check"><input type="checkbox" id="measSnap" checked> Snap to corners and edges</label><label class="check"><input type="checkbox" id="measAxis"> Measure along the rocket axis only</label><p class="hint">Press Calibrate, then double-click two spots. Ctrl+double-click picks a flat face; two parallel faces measure plane to plane. Alt+double-click skips snapping for that click.</p><div class="btns"><button class="btn" id="calib">Calibrate: pick 2</button></div><div id="measOut" class="hint"></div></div></details>
+<details class="pane" data-pane="add"><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Decals</summary><div class="body"><select id="decalList" size="5"></select><div class="btns"><button class="btn" id="delDecal">Remove selected</button></div></div></details>
+<details class="pane" id="addPane" data-pane="add"><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l6-14 4 9 2-4 4 9z"/></svg>Add decal</summary><div class="body"><div class="seg" role="group" aria-label="Decal source"><button type="button" data-src="png" aria-pressed="true">PNG</button><button type="button" data-src="svg" aria-pressed="false">SVG</button><button type="button" data-src="shape" aria-pressed="false">Shape</button><button type="button" data-src="text" aria-pressed="false">Text</button></div><div class="src" data-src="png"><label class="row wide"><input type="file" id="png" accept="image/png,image/jpeg"></label><label class="row"><span>Threshold</span><input type="range" id="thresh" min="0" max="255" value="128"></label><label class="check"><input type="checkbox" id="invert"> Invert (light art on dark)</label><label class="check"><input type="checkbox" id="colourOn"> Trace in colour (one body per colour)</label><label class="row"><span>Number of colours</span><input type="number" id="colCount" value="3" min="2" max="8"></label><div id="colSwatches"></div><canvas id="pngPreview"></canvas><div class="btns"><button class="btn" id="trace">Trace and add</button></div></div><div class="src" data-src="svg" hidden><label class="row wide"><input type="file" id="svg" accept=".svg" multiple></label><p class="hint">Pick one or several SVGs.</p></div><div class="src" data-src="shape" hidden><label class="row"><span>Shape</span><select id="shapeType"><option value="circle">Circle</option><option value="square">Square</option><option value="rect">Rectangle</option><option value="rrect">Rounded rect</option><option value="triangle">Triangle</option><option value="polygon">Polygon</option><option value="star">Star</option></select></label><label class="row"><span>Sides / points</span><input type="number" id="shapePts" value="5" min="3"></label><label class="row"><span>Star inner radius (%)</span><input type="number" id="starInner" value="45"></label><label class="row"><span>Rectangle width:height</span><input type="number" id="shapeAspect" value="2" step="0.1"></label><div class="btns"><button class="btn" id="addShape">Add shape</button></div></div><div class="src" data-src="text" hidden><label class="row"><span>Text</span><input type="text" id="txt" value="USA"></label><div class="btns"><button class="btn" id="loadFonts">Load installed fonts</button></div><label class="row"><span>Font</span><select id="fontList"></select></label><label class="row wide"><span>Or a font file (.ttf / .otf)</span><input type="file" id="fontFile" accept=".ttf,.otf"></label><label class="row"><span>Letter spacing (%)</span><input type="number" id="spacing" value="0"></label><div class="btns"><button class="btn" id="addText">Add text</button></div></div></div></details>
+<details class="pane" id="placementPane" data-pane="add"><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg>Placement</summary><div class="body"><label class="row"><span>Size from</span><select id="sizeMode"><option value="width">Real width</option><option value="native">File DPI</option></select></label><label class="row"><span>Real-world width (mm)</span><input type="number" id="realWidth" value="300"></label><label class="row"><span>DPI (Inkscape 96, AI 72)</span><input type="number" id="dpi" value="96"></label><label class="row"><span>Placement mode</span><select id="mode"><option value="cyl">Wrap on tube</option><option value="flat">Flat face</option></select></label><div class="btns"><button class="btn" id="pickBase">Pick base surface</button></div><p class="hint" id="baseInfo">Base surface: where you place each decal. Pick the main tube so bumps don't change the pocket depth.</p><label class="row"><span>Angle around tube (°)</span><input type="number" id="ang" value="0" step="any"></label><label class="row"><span>Height along tube (mm)</span><input type="number" id="hgt" value="0" step="any"></label><label class="row"><span>Rotation (°)</span><input type="number" id="rot" value="0"></label><label class="check"><input type="checkbox" id="snapOn" checked> Snapping on</label><label class="row"><span>Angle snap step (°)</span><input type="number" id="angSnap" value="15"></label><label class="row"><span>Rotation snap step (°)</span><input type="number" id="rotSnap" value="90"></label><div class="btns"><button class="btn" id="place">Place on model</button></div><label class="row"><span>Copy every (°)</span><input type="number" id="dupStep" value="180" step="any"></label><label class="row"><span>Copies</span><input type="number" id="dupCount" value="1" min="1" max="35"></label><div class="btns"><button class="btn" id="dupDecal">Copy around tube</button></div></div></details>
+<details class="pane" data-pane="export"><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M6 18L18 6"/><circle cx="6" cy="6" r="2"/></svg>Pocket</summary><div class="body"><label class="row"><span>Pocket depth (mm)</span><input type="number" id="depth" value="1" step="0.1"></label><label class="row"><span>Clearance per side (mm)</span><input type="number" id="tol" value="0.15" step="0.05"></label><label class="row"><span>Glue allowance (mm)</span><input type="number" id="glue" value="0.05" step="0.01"></label><label class="row"><span>Warn if wall left under (mm)</span><input type="number" id="minWall" value="1" step="0.1"></label><p class="hint">Test coupon: a flat plate with one pocket per clearance (1 dot, 2 dots…) and matching inserts.</p><label class="row"><span>Coupon clearances (mm)</span><input type="text" id="coupClear" value="0.05, 0.1, 0.15, 0.2"></label><label class="row"><span>Coupon shape</span><select id="coupShape"><option value="star">10 mm star</option><option value="decal">Selected decal</option></select></label><div class="btns"><button class="btn" id="coupon">Download test coupon</button></div><label class="check"><input type="checkbox" id="conform"> Decal takes the model's shape (bumps included)</label><p class="hint">Cuts everything inside the outline down to the pocket floor, and shapes the decal like what it replaces: the flat insert carries the bumps on top (unrolled, so it bends into place), and the 3MF below gives body and decals in place for printing together in Orca.</p><div class="btns"><button class="btn" id="mergedMf">Download body + decals 3MF</button></div><div class="btns"><button class="btn" id="saveStl">Download cut model STL</button></div></div></details>
+<details class="pane" data-pane="export"><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M8 12h8"/></svg>Insert</summary><div class="body"><label class="row"><span>Insert thickness (mm)</span><input type="number" id="thick" value="1" step="0.1"></label><div id="recThick"></div><div class="btns"><button class="btn" id="useRec">Use recommended thickness</button></div><label class="check"><input type="checkbox" id="neutral" checked> Compensate for bending</label><label class="check"><input type="checkbox" id="shrinkOn"> Shrink insert (test)</label><label class="row"><span>Shrink per side (mm)</span><input type="number" id="shrink" value="0.05" step="0.01"></label><label class="check"><input type="checkbox" id="frameOn"> Handling frame and grip tab</label><label class="row"><span>Nozzle (mm)</span><input type="number" id="nozzle" value="0.4" step="0.05"></label><p class="hint">Colour decals only:</p><label class="row"><span>Colour layer depth (mm)</span><input type="number" id="colDepth" value="0.6" step="0.1"></label><label class="check"><input type="checkbox" id="colFull"> Colour through the full thickness</label><div class="btns"><button class="btn" id="insStl">Insert STL</button><button class="btn" id="insSvg">Insert SVG</button><button class="btn primary" id="ins3mf">Insert 3MF</button></div></div></details>
+<details class="pane" data-pane="export"><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18M5 18c0-6 3-9 7-9s7 3 7 9"/></svg>Mold and press</summary><div class="body"><label class="row"><span>Mold margin (mm)</span><input type="number" id="margin" value="5" step="1"></label><label class="row"><span>Base thickness (mm)</span><input type="number" id="base" value="3" step="0.5"></label><label class="row"><span>Overbend (mm)</span><input type="number" id="overbend" value="0.5" step="0.1"></label><label class="check"><input type="checkbox" id="pressOn"> Also make the top press</label><div class="btns"><button class="btn" id="mold">Download mold STL</button></div></div></details>
+<details class="pane" data-pane="preview"><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Parts preview</summary><div class="body">
 <p class="hint">Shows the cut model and every part you would print, laid out on the plate. Settings come from the Cut &amp; export tab.</p>
 <label class="row"><span>Decals</span><select id="pvScope"><option value="all">All placed decals</option><option value="sel">Selected decal only</option></select></label>
 <label class="check"><input type="checkbox" id="pvModel" checked> Cut model</label>
@@ -182,6 +184,8 @@ const dl=new THREE.DirectionalLight(0xffffff,1);dl.position.set(1,1,2);scene.add
 
 let model=null,svgShapes=null,decal=null,scale=null,mode=null,picks=[],markers=[];
 const state={hitPoint:null,hitNormal:null};
+let baseR=null; // radius of the picked base surface (main tube); null: use where each decal is placed
+const baseInfo=()=>$('baseInfo').textContent=baseR?`Base surface: tube radius ${baseR.toFixed(2)} mm. Pocket depth is measured from here.`:'Base surface: where you place each decal. Pick the main tube so bumps do not change the pocket depth.';
 const status=t=>$('status').textContent=t;
 window.app={get model(){return model},get svgShapes(){return svgShapes},get scale(){return scale},
  get hitPoint(){return state.hitPoint},get hitNormal(){return state.hitNormal},status,
@@ -194,13 +198,13 @@ $('stl').onchange=e=>{
  const f=e.target.files[0];if(!f)return;
  f.arrayBuffer().then(buf=>{
   const g=new STLLoader().parse(buf);
-  setModel(g);status(`Model loaded at ${$('printScale').value}% (${sizeText()}). Calibrate scale next.`);
+  setModel(g);status(`Model loaded at ${$('printScale').value}% (${sizeText()}).\nCalibrate the scale here if you need to, then add decals on the Decals tab.`);
  });
 };
 $('zup').onclick=()=>{
  if(!model)return;
  $('reset').click(); // undo any cut first, so the next cut starts from the turned model
- model.geometry.rotateX(Math.PI/2);model.geometry.computeBoundingBox();
+ model.geometry.rotateX(Math.PI/2);model.geometry.computeBoundingBox();baseR=null;baseInfo();
  dispatchEvent(new Event('modelchanged'));frame();sizeReadout();
 };
 
@@ -208,7 +212,7 @@ $('zup').onclick=()=>{
 let loadedScale=1;
 function setModel(g){
  const f=Math.max(0.001,(+$('printScale').value||100)/100);
- g.scale(f,f,f);g.computeVertexNormals();loadedScale=f;
+ g.scale(f,f,f);g.computeVertexNormals();loadedScale=f;baseR=null;baseInfo();
  if(model)scene.remove(model);
  model=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xc9cdd1,roughness:.6,side:THREE.DoubleSide}));
  scene.add(model);
@@ -229,6 +233,7 @@ $('printScale').onchange=()=>{
  model.geometry.scale(k,k,k);model.geometry.computeVertexNormals();loadedScale=f;
  dispatchEvent(new Event('modelchanged'));
  if(scale)scale*=k; // calibration follows the model
+ if(baseR){baseR*=k;baseInfo();}
  markers.forEach(m=>scene.remove(m));markers=[]; // measurement marks are cleared; the scale itself carries over
  // Move every placed decal with the model and rebuild it at the new size.
  saveActive();const keep=active;
@@ -281,7 +286,110 @@ function pick(ev){
  const hit=ray.intersectObject(model)[0];if(!hit)return;
  if(mode==='calib')onCalibPick(hit,ev);
  else if(mode==='place'){placeAt(hit);mode=null;}
+ else if(mode==='base'){setBase(hit);mode=null;}
 }
+
+// ---- Drag a decal to move it; drag its corner dot to resize it ----
+const handle=(()=>{
+ const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');
+ x.beginPath();x.arc(32,32,24,0,7);x.fillStyle='#fff';x.fill();x.lineWidth=8;x.strokeStyle='#ff8800';x.stroke();
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,sizeAttenuation:false}));
+ s.scale.setScalar(0.035);s.renderOrder=999;s.visible=false;scene.add(s);return s; // constant size on screen, always on top
+})();
+function updateHandle(){
+ const d=decals[active];handle.visible=!!(d?.mesh&&d.corner);
+ if(handle.visible)handle.position.copy(d.corner);
+}
+function rayAt(ev){
+ const r=renderer.domElement.getBoundingClientRect();
+ mouse.set(((ev.clientX-r.left)/r.width)*2-1,-((ev.clientY-r.top)/r.height)*2+1);
+ ray.setFromCamera(mouse,camera);
+}
+// What is under the pointer: the resize dot, a decal, or nothing.
+// A wrapped decal's triangles cut through the inside of the tube, so instead of hitting the decal mesh,
+// take the point on the model and unwrap it into the decal's flat outline (the active decal wins).
+const flatRay=new THREE.Raycaster(),DOWN=new THREE.Vector3(0,0,-1);
+function decalHitTest(ev){
+ if(!model)return null;
+ rayAt(ev);
+ if(handle.visible&&ray.intersectObject(handle).length)return{kind:'resize'};
+ const m=ray.intersectObject(model)[0];if(!m)return null;
+ const order=decals.map((d,i)=>i).sort((a,b)=>(b===active)-(a===active));
+ for(const i of order){
+  const f=decals[i].flat;if(!decals[i].mesh||!f)continue;
+  let u,v;
+  if(f.cyl){
+   const a=Math.atan2(m.point.y-f.c.y,m.point.x-f.c.x)-f.a0;
+   u=f.r*Math.atan2(Math.sin(a),Math.cos(a));v=m.point.z-f.z0;
+  } else {
+   const l=m.point.clone().sub(f.p).applyQuaternion(f.qi);
+   if(Math.abs(l.z)>2)continue; // a different face of the model
+   u=l.x;v=l.y;
+  }
+  flatRay.set(new THREE.Vector3(u,v,1),DOWN);
+  if(flatRay.intersectObject(f.mesh).length)return{kind:'move',i};
+ }
+ return null;
+}
+let drag=null,dragEv=null;
+// Capture phase: runs before OrbitControls, so the view doesn't spin while dragging a decal.
+renderer.domElement.addEventListener('pointerdown',ev=>{
+ if(ev.button!==0||drag||mode==='calib')return;
+ const t=decalHitTest(ev);if(!t)return;
+ if(t.kind==='move'){
+  if(t.i!==active)selectDecal(t.i);
+  rayAt(ev);const m=ray.intersectObject(model)[0];if(!m||!state.hitPoint)return;
+  drag={kind:'move',p0:m.point.clone(),c0:state.hitPoint.clone(),ang0:+$('ang').value,hgt0:+$('hgt').value};
+ } else {
+  const c=toScreen(state.hitPoint),d0=Math.hypot(ev.clientX-c.x,ev.clientY-c.y);
+  if(d0<3||!decals[active]?.realW)return;
+  drag={kind:'resize',c,d0,w0:decals[active].realW};
+ }
+ Object.assign(drag,{id:ev.pointerId,x:ev.clientX,y:ev.clientY,started:false});
+ controls.enabled=false;renderer.domElement.setPointerCapture(ev.pointerId);
+},true);
+renderer.domElement.addEventListener('pointermove',ev=>{
+ if(!drag){ // hover: show what a drag would do
+  if(ev.pointerType==='mouse'&&!ev.buttons&&mode!=='calib'){
+   const t=decalHitTest(ev);
+   renderer.domElement.style.cursor=t?.kind==='resize'?'nwse-resize':t?'move':'';
+  }
+  return;
+ }
+ if(ev.pointerId!==drag.id)return;
+ if(!drag.started&&Math.hypot(ev.clientX-drag.x,ev.clientY-drag.y)<3)return; // a click, not a drag yet
+ drag.started=true;
+ if(!dragEv)requestAnimationFrame(()=>{if(drag&&dragEv)dragTo(dragEv);dragEv=null;}); // one rebuild per frame
+ dragEv=ev;
+});
+function dragTo(ev){
+ if(drag.kind==='resize'){
+  const w=Math.max(0.1,drag.w0*Math.hypot(ev.clientX-drag.c.x,ev.clientY-drag.c.y)/drag.d0);
+  $('sizeMode').value='width';$('realWidth').value=+w.toFixed(1);buildDecal();
+  return;
+ }
+ rayAt(ev);const m=ray.intersectObject(model)[0];if(!m)return;
+ if($('mode').value==='cyl'&&state.radius!=null){
+  // Slide around and along the tube: change the angle and height by how far the pointer moved.
+  const c=model.geometry.boundingBox.getCenter(new THREE.Vector3());
+  const A=p=>THREE.MathUtils.radToDeg(Math.atan2(p.y-c.y,p.x-c.x));
+  const a=snap(drag.ang0+A(m.point)-A(drag.p0),+$('angSnap').value);
+  $('ang').value=(((a%360)+360)%360).toFixed(2);
+  $('hgt').value=(drag.hgt0+m.point.z-drag.p0.z).toFixed(2);
+  applyFields();
+ } else {
+  state.hitPoint=drag.c0.clone().add(m.point).sub(drag.p0);state.hitNormal=m.face.normal.clone();
+  buildDecal();
+ }
+}
+function endDrag(ev){
+ if(!drag||ev.pointerId!==drag.id)return;
+ if(drag.started&&dragEv){dragTo(dragEv);dragEv=null;}
+ const moved=drag.started;drag=null;controls.enabled=true;
+ if(moved)status($('status').textContent+'\nIf you already cut, press Cut pocket again.');
+}
+renderer.domElement.addEventListener('pointerup',endDrag);
+renderer.domElement.addEventListener('pointercancel',endDrag);
 
 // ---- Demo rocket: a closed body tube + nose cone (25 mm tube, Z-up) ----
 function loadDemo(){
@@ -291,7 +399,8 @@ function loadDemo(){
  pts.push(new THREE.Vector2(0,body+nose));
  const g=new THREE.LatheGeometry(pts,96);g.rotateX(Math.PI/2);
  setModel(g);
- status(`Demo rocket loaded (${sizeText()}).\nAdd a decal, press Place, then double-click (or double-tap) the tube.`);
+ showTab('add');
+ status(`Demo rocket loaded (${sizeText()}).\nAdd a decal, then double-click (or double-tap) the tube to place it.`);
 }
 $('demo').onclick=loadDemo;
 
@@ -405,6 +514,21 @@ $('svg').onchange=e=>{
   f.text().then(txt=>addDecal(f.name,new SVGLoader().parse(txt).paths.flatMap(p=>SVGLoader.createShapes(p))));
  e.target.value=''; // lets you load the same file twice
 };
+// ---- Base surface: the main tube. Decals sit on it and the pocket depth is measured from it ----
+$('pickBase').onclick=()=>{
+ if(!model)return status('Load a model first.');
+ if($('mode').value!=='cyl')return status('The base surface is for Wrap on tube. On a flat face, the face you place on is the base.');
+ mode='base';status('Double-click the main tube surface (not a bump or fin).');
+};
+function setBase(hit){
+ const c=model.geometry.boundingBox.getCenter(new THREE.Vector3());
+ baseR=Math.hypot(hit.point.x-c.x,hit.point.y-c.y);baseInfo();
+ // Move every wrapped decal onto the base tube.
+ saveActive();const keep=active;
+ decals.forEach((d,i)=>{if(d.hitPoint&&d.mode==='cyl'){selectDecal(i);state.radius=baseR;applyFields();}});
+ if(keep>=0)selectDecal(keep);
+ status(`Base surface set: tube radius ${baseR.toFixed(2)} mm. If you already cut, press Cut pocket again.`);
+}
 $('place').onclick=()=>{if(!svgShapes||!model)return status('Load an STL and SVG first.');mode='place';status('Double-click where the decal centre should go.');};
 ['realWidth','rot','mode','rotSnap','sizeMode','dpi'].forEach(id=>$(id).onchange=()=>state.hitPoint&&buildDecal());
 ['ang','hgt'].forEach(id=>$(id).onchange=applyFields); // typed values are exact, not snapped
@@ -417,7 +541,7 @@ function placeAt(hit){
  if($('mode').value==='cyl'){
   // Turn the click into angle + height, snap the angle, then rebuild the point.
   const c=model.geometry.boundingBox.getCenter(new THREE.Vector3());
-  state.radius=Math.hypot(hit.point.x-c.x,hit.point.y-c.y);
+  state.radius=baseR??Math.hypot(hit.point.x-c.x,hit.point.y-c.y); // on the base tube, even if you clicked a bump
   const ang=THREE.MathUtils.radToDeg(Math.atan2(hit.point.y-c.y,hit.point.x-c.x));
   $('ang').value=(snap((ang+360)%360,+$('angSnap').value)%360).toFixed(2);
   $('hgt').value=hit.point.z.toFixed(2);
@@ -446,7 +570,11 @@ function selectDecal(i){
 function addDecal(name,shapes,colors=null){
  decals.push({name,shapes,colors}); // colors: [{name,hex,shapes}] for colour decals
  selectDecal(decals.length-1);
- status(`${name} added. Click Place, then double-click the model.`);
+ // Go straight into placing. Fold the Add panel away so Placement sits right under the decal list.
+ showTab('add');$('addPane').open=false;$('decalList').closest('details').open=true;$('placementPane').open=true;
+ $('placementPane').scrollIntoView({behavior:'smooth',block:'nearest'});
+ if(model&&mode!=='calib'){mode='place';status(`${name} added. Double-click (or double-tap) the model where its centre should go.\nThen drag it to move it, or drag its corner dot to resize.`);}
+ else status(`${name} added. Load a model (Model tab), then press Place on model.`);
 }
 function refreshList(){
  const l=$('decalList');l.innerHTML='';
@@ -455,6 +583,7 @@ function refreshList(){
   if(d.mesh&&!Array.isArray(d.mesh.material))d.mesh.material.color.set(i===active?0xff8800:0x2288ff);
  });
  l.value=active;
+ updateHandle();
 }
 $('decalList').onchange=e=>selectDecal(+e.target.value);
 $('delDecal').onclick=()=>{
@@ -479,7 +608,7 @@ function buildDecal(){
  if(decal)scene.remove(decal);
  // Colour decals show each colour; plain decals are one flat colour.
  const cols=(decals[active]?.colors||[]).filter(c=>c.shapes.length);
- const g=cols.length?mergeGeometries(cols.map(c=>new THREE.ShapeGeometry(c.shapes,12)),true):new THREE.ShapeGeometry(svgShapes,12);
+ let g=cols.length?mergeGeometries(cols.map(c=>new THREE.ShapeGeometry(c.shapes,12)),true):new THREE.ShapeGeometry(svgShapes,12);
  g.scale(1,-1,1); // SVG y is down
  g.computeBoundingBox();
  const bb=g.boundingBox,sz=bb.getSize(new THREE.Vector3()),ctr=bb.getCenter(new THREE.Vector3());
@@ -490,7 +619,23 @@ function buildDecal(){
  g.scale(s,s,1);
  $('rot').value=snap(+$('rot').value,+$('rotSnap').value); // snapped value is used by the cut too
  g.rotateZ(THREE.MathUtils.degToRad(parseFloat($('rot').value)));
- if($('mode').value==='cyl')wrapCylinder(g);else placeFlat(g);
+ // The resize dot sits on the decal's bottom-right corner, moved onto the model the same way as the decal.
+ const hw=sz.x*s/2,hh=sz.y*s/2;
+ const hg=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute([hw,-hh,0,0,0,0,-hw,hh,0],3));
+ hg.rotateZ(THREE.MathUtils.degToRad(parseFloat($('rot').value)));
+ // Keep the flat outline and how it was put on the model, for picking the decal by clicking it.
+ const flat={mesh:new THREE.Mesh(g.clone(),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}))};
+ if($('mode').value==='cyl'){
+  const c=model.geometry.boundingBox.getCenter(new THREE.Vector3()),hp=state.hitPoint;
+  Object.assign(flat,{cyl:true,c,r:Math.hypot(hp.x-c.x,hp.y-c.y)+0.05,a0:Math.atan2(hp.y-c.y,hp.x-c.x),z0:hp.z});
+  g=densify(g,flat.r*0.15);wrapCylinder(g);wrapCylinder(hg);
+ } else {
+  const n=state.hitNormal.clone().normalize();
+  Object.assign(flat,{p:state.hitPoint.clone().addScaledVector(n,0.05),qi:new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),n).invert()});
+  placeFlat(g);placeFlat(hg);
+ }
+ g.computeBoundingBox();g.computeBoundingSphere(); // bounds from before placing are stale
+ if(decals[active])Object.assign(decals[active],{realW,flat,corner:new THREE.Vector3().fromBufferAttribute(hg.attributes.position,0)});
  const decalMat=color=>new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
  decal=new THREE.Mesh(g,cols.length?cols.map(c=>decalMat(c.hex)):decalMat(0x2288ff));
  scene.add(decal);saveActive();refreshList();
@@ -503,6 +648,28 @@ function placeFlat(g){
  g.applyQuaternion(q);
  const p=state.hitPoint.clone().addScaledVector(n,0.05);
  g.translate(p.x,p.y,p.z);
+}
+// Split long triangles (halving the longest edge) until no edge is over max, keeping colour groups.
+// Without this a wrapped decal's big triangles cut through the inside of the tube and vanish from view.
+function densify(g,max){
+ const src=g.index?g.toNonIndexed():g,p=src.attributes.position;
+ const groups=src.groups.length?src.groups:[{start:0,count:p.count,materialIndex:0}];
+ const out=[],res=new THREE.BufferGeometry();
+ const split=(a,b,c,depth)=>{
+  const ab=a.distanceToSquared(b),bc=b.distanceToSquared(c),ca=c.distanceToSquared(a),m=Math.max(ab,bc,ca);
+  if(m<=max*max||depth>14){out.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z);return;}
+  if(m===ab){const d=a.clone().lerp(b,.5);split(a,d,c,depth+1);split(d,b,c,depth+1);}
+  else if(m===bc){const d=b.clone().lerp(c,.5);split(a,b,d,depth+1);split(a,d,c,depth+1);}
+  else{const d=c.clone().lerp(a,.5);split(a,b,d,depth+1);split(d,b,c,depth+1);}
+ };
+ const V=i=>new THREE.Vector3().fromBufferAttribute(p,i);
+ for(const gr of groups){
+  const s0=out.length/3,end=Math.min(gr.start+gr.count,p.count);
+  for(let i=gr.start;i+2<end;i+=3)split(V(i),V(i+1),V(i+2),0);
+  if(src.groups.length)res.addGroup(s0,out.length/3-s0,gr.materialIndex);
+ }
+ res.setAttribute('position',new THREE.Float32BufferAttribute(out,3));
+ return res;
 }
 function wrapCylinder(g){
  // Axis is Z through the bounding-box centre; radius taken from the clicked point.
@@ -547,7 +714,7 @@ $('saveProj').onclick=()=>{
  document.querySelectorAll('#ui input,#ui select').forEach(el=>{if(el.id&&el.type!=='file')fields[el.id]=el.type==='checkbox'?el.checked:el.value;});
  const g=window.uncutGeometry?.()||model.geometry; // save the uncut model; pockets are recut on demand
  const P=g.attributes.position;
- const proj={app:'inlay-tool',version:1,fields,loadedScale,scale,
+ const proj={app:'inlay-tool',version:1,fields,loadedScale,scale,baseR,
   model:{pos:b64(new Float32Array(P.array)),itemSize:P.itemSize,idx:g.index?b64(new Uint32Array(g.index.array)):null},
   active,decals:decals.map(d=>({name:d.name,shapes:d.shapes.map(s=>s.toJSON()),
    colors:d.colors?d.colors.map(c=>({name:c.name,hex:c.hex,shapes:c.shapes.map(s=>s.toJSON())})):null,
@@ -572,7 +739,7 @@ $('openProj').onchange=async e=>{
  g.computeVertexNormals();
  if(model)scene.remove(model);
  model=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xc9cdd1,roughness:.6,side:THREE.DoubleSide}));
- scene.add(model);loadedScale=proj.loadedScale||1;scale=proj.scale??null;
+ scene.add(model);loadedScale=proj.loadedScale||1;scale=proj.scale??null;baseR=proj.baseR??null;baseInfo();
  dispatchEvent(new Event('modelchanged'));
  markers.forEach(m=>scene.remove(m));markers=[];
  decals.forEach(d=>d.mesh&&scene.remove(d.mesh));
@@ -585,14 +752,24 @@ $('openProj').onchange=async e=>{
  decals.forEach((d,i)=>{selectDecal(i);if(d.hitPoint)buildDecal();});
  if(decals.length)selectDecal(Math.min(Math.max(0,proj.active??0),decals.length-1));else refreshList();
  frame();sizeReadout();
+ showTab('add');
  status(`Opened project: ${decals.length} decal(s). Press Cut pocket to recut the pockets.`);
 };
 
 // ---- Slicer-style UI wiring: tabs and toolbar buttons mirror the panel controls ----
-document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+// Add decal panel: one source at a time (PNG, SVG, shape or text).
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+ document.querySelectorAll('.src').forEach(d=>d.hidden=d.dataset.src!==b.dataset.src);
+}));
+function showTab(name){
+ const t=document.querySelector(`.tab[data-tab="${name}"]`);if(!t||t.getAttribute('aria-selected')==='true')return;
+ t.click();
+}
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
  document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===t));
  document.querySelectorAll('.pane').forEach(p=>p.hidden=p.dataset.pane!==t.dataset.tab);
-});
+}));
 document.querySelectorAll('.pane').forEach(p=>p.hidden=p.dataset.pane!=='prepare');
 // The geometry engine loads from the web; say so if Preview can't start.
 $('exportAll').addEventListener('click',()=>{
@@ -630,6 +807,7 @@ loadDemo();
  $('realWidth').value=18;
  addDecal('Example star',[star]);
  placeAt({point:new THREE.Vector3(12.5*loadedScale,0,120*loadedScale),face:{normal:new THREE.Vector3(1,0,0)}});
+ mode=null;showTab('prepare'); // start on step 1: load your own model
  status('Demo rocket with an example star decal.\nDrag to orbit. Edit the angle, height or rotation fields, or add your own decals.');
 }
 new ResizeObserver(()=>{camera.aspect=view.clientWidth/view.clientHeight;camera.updateProjectionMatrix();renderer.setSize(view.clientWidth,view.clientHeight);}).observe(view);

@@ -36,16 +36,18 @@ Print a **test coupon** (Cut & export → Pocket) to find the clearance that fit
 
 ## Workflow
 
+The tabs follow the steps: **1 · Model** (steps 1–2), **2 · Decals** (adding, the decal list and placement, steps 3–4) and **3 · Cut & export** (settings for steps 5–7). Cut pocket and Export all are always on the canvas.
+
 1. Set **Print scale (%)** to the size you print at (e.g. 175 for a 1:200 export printed at 175%, or 17.5 for a Fusion file that came in ×10), then load your STL. Use **Rotate to Z-up** if the rocket isn't standing along Z.
 2. **Calibrate**: enter the real full-size distance, press Calibrate, then double-click two spots. Clicks snap to corners and edges (Alt skips snapping). Ctrl+double-click, or Pick: Flat faces, selects faces; two parallel faces measure plane to plane. Tick *along the rocket axis* to measure height difference only.
 3. Add decals from an SVG, a PNG, a basic shape or text.
-4. **Place**: double-click on the model. Snapping, the angle and height fields, and rotation set the exact position.
-5. **Cut pocket** cuts every placed decal, then **Download STL**.
+4. **Place**: right after adding, double-click on the model, then drag it to move it or drag its corner dot to resize it. **Place on model** re-places the selected decal. Snapping, the angle and height fields, and rotation set the exact position. On a tube with bumps or raised details, press **Pick base surface** and double-click the main tube: decals sit on it and the pocket depth is measured from it.
+5. **Cut pocket** cuts every placed decal, then **Download STL**. Tick **Decal takes the model's shape** to cut everything inside the outline down to the pocket floor (bumps included). The flat insert then carries the same bumps on top: it is the decal's piece of the model unrolled flat, so it still prints flat and bends into place. **Download body + decals 3MF** then gives the cut body and each decal as a part shaped like what it replaces, in place, to load into Orca as one object and print in several filaments (set clearance and glue to 0 for that).
 6. For each decal, download the insert, then the mold and press. For a colour decal use **Insert 3MF**: each colour is its own part, so you can give each a filament in Orca.
 7. **Export all** downloads every part for every decal as one zip. **Save project** keeps the model, settings and decals in a JSON file to reopen later.
 8. Print every part at 100% in your slicer; the print scale is already applied, so clearances and thicknesses are real printed millimetres.
 
-Mouse controls: left-drag rotates the view, scroll zooms and right-drag pans. Double-click picks points on the model.
+Mouse controls: left-drag rotates the view, scroll zooms and right-drag pans. Double-click picks points on the model. Drag a placed decal to move it (around and along the tube in wrap mode), and drag the orange-ringed dot on its corner to resize it.
 
 ## Status
 

@@ -37,7 +37,8 @@ export function buildMold(){
   const block=Manifold.cube([Rp+base-xb,2*hwp,H]).translate([xb,-hwp,0]);
   press=onBed(block.subtract(Manifold.cylinder(H,Rp,Rp,256)).rotate([0,90,0])); // hollow face up
  }
- const warn=theta>=maxAngle?'\nWarning: the decal wraps over 160°, so the mold covers only the middle of it.':'';
+ const warn=(theta>=maxAngle?'\nWarning: the decal wraps over 160°, so the mold covers only the middle of it.':'')
+  +(press&&$('conform').checked?'\nNote: the press is smooth, so it bears on any bumps on top of the insert. Press around them, or skip the press.':'');
  return {mold,press,R,H,warn};
 }
 function onBed(m){

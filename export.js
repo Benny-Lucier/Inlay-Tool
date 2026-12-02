@@ -1,5 +1,5 @@
 import {STLExporter} from 'three/addons/exporters/STLExporter.js';
-import {cutAll,Manifold} from './cut.js';
+import {cutAll,Manifold,decalBodies,toManifold} from './cut.js';
 import {buildInsert,insert3mf,insertSvg,thinReport,zip} from './insert.js';
 import {buildMold} from './mold.js';
 import {stlBytes} from './coupon.js';
@@ -39,4 +39,21 @@ $('exportAll').onclick=async()=>{
  const a=document.createElement('a');
  a.href=URL.createObjectURL(zip(files));a.download='inlay_export.zip';a.click();
  app.status(`Exported ${files.length} files for ${placed.length} decal(s) in inlay_export.zip. Print everything at 100%.`+(notes.length?'\n'+notes.join('\n'):''));
+};
+
+// Body + decals: the cut model and every decal as a part shaped by the model (bumps included),
+// all in place in one 3MF. Orca loads it as one object with parts; give each part a filament.
+$('mergedMf').onclick=async()=>{
+ if(!app.decals.some(d=>d.hitPoint))return app.status('Place a decal first.');
+ $('conform').checked=true; // the decal parts only fit a pocket cut this way
+ if(!cutAll())return;
+ app.status('Building body and decal parts…');
+ await new Promise(r=>setTimeout(r,30));
+ try{
+  const parts=[{name:'Body',hex:'#c9cdd1',m:toManifold(app.model.geometry)},...decalBodies()];
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(insert3mf(parts,'Body with decals'));a.download='body_and_decals.3mf';a.click();
+  app.status(`body_and_decals.3mf: ${parts.map(p=>p.name).join(', ')}.\nIn Orca, load it as one object with multiple parts and give each decal part its filament.`
+   +((+$('tol').value||+$('glue').value)?'\nTo print it all in one go, set Clearance and Glue allowance to 0 so the parts touch.':''));
+ }catch(e){app.status('Could not build the decal parts: '+e.message);}
 };

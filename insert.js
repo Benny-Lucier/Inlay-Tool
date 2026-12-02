@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {STLExporter} from 'three/addons/exporters/STLExporter.js';
-import {decalSection,colourSections,Manifold,CrossSection,toGeometry} from './cut.js';
+import {decalSection,colourSections,Manifold,CrossSection,toGeometry,conformParts} from './cut.js';
 
 const app=window.app, $=id=>document.getElementById(id);
 
@@ -15,7 +15,8 @@ function frameSolid(cs,t){
   .add(rect(x1+fw,ym-6,x1+fw+20,ym+6)); // 20 x 12 mm grip tab
  const bars=[];
  for(const piece of cs.decompose()){ // each letter or separate part
-  const pts=piece.toPolygons().flat();
+  // Points come back as {x,y} in this Manifold version ([x,y] in others): read both.
+  const pts=piece.toPolygons().flat().map(q=>[q.x??q[0],q.y??q[1]]);
   const top=pts.reduce((a,p)=>p[1]>a[1]?p:a), bot=pts.reduce((a,p)=>p[1]<a[1]?p:a);
   bars.push(rect(top[0]-bw/2,top[1]-0.3,top[0]+bw/2,y1+0.5)); // to the frame above
   bars.push(rect(bot[0]-bw/2,y0-0.5,bot[0]+bw/2,bot[1]+0.3)); // to the frame below
@@ -104,7 +105,22 @@ function download(data,name,type){
 export function buildInsert(){
  const t=+$('thick').value, cs=flatSection(), parts=[];
  const cols=colourParts(cs);
- if(cols){
+ if($('conform').checked&&app.hitPoint){
+  // Takes the model's shape: the decal's piece of the model unrolled flat, bumps on top.
+  // Colours go full depth, each with its region of the outline (gaps to the largest colour).
+  let cs0=decalSection();
+  if($('shrinkOn').checked)cs0=cs0.offset(-(+$('shrink').value),'Round');
+  let secs=[{name:'Insert',hex:'#ff8a1f',cs:cs0}];
+  const cc=colourSections();
+  if(cc){
+   let taken=null;
+   secs=cc.map(c=>{let s=c.cs.intersect(cs0);if(taken)s=s.subtract(taken);taken=taken?taken.add(s):s;return{name:c.name,hex:c.hex,cs:s};})
+    .filter(s=>s.cs.area()>1e-4);
+   const gap=cs0.subtract(taken);
+   if(secs.length&&!gap.isEmpty()){const big=secs.reduce((a,s)=>s.cs.area()>a.cs.area()?s:a);big.cs=big.cs.add(gap);}
+  }
+  parts.push(...conformParts(secs,t,bendFactor()));
+ }else if(cols){
   if($('colFull').checked){
    cols.forEach(c=>parts.push({name:c.name,hex:c.hex,m:Manifold.extrude(c.cs,t),cs:c.cs}));
   }else{
@@ -149,7 +165,7 @@ export function zip(files){ // stored (uncompressed) zip
  e.setUint32(12,size,true);e.setUint32(16,off,true);
  return new Blob([...chunks,...central,new Uint8Array(e.buffer)],{type:'model/3mf'});
 }
-function model3mf(parts){
+function model3mf(parts,title="Insert"){
  const esc=s=>String(s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
  const objs=parts.map((p,i)=>{
   const m=p.m.getMesh(),n=m.numProp,V=m.vertProperties,T=m.triVerts,v=[],t=[];
@@ -163,15 +179,15 @@ function model3mf(parts){
  return `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
 <resources><basematerials id="100">${mats}</basematerials>${objs.join('')}
-<object id="${parent}" name="Insert" type="model"><components>${comps}</components></object></resources>
+<object id="${parent}" name="${esc(title)}" type="model"><components>${comps}</components></object></resources>
 <build><item objectid="${parent}"/></build></model>`;
 }
 // A 3MF file (as a Blob) of named parts.
-export function insert3mf(parts){
+export function insert3mf(parts,title){
  return zip([
   ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>'],
   ['_rels/.rels','<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'],
-  ['3D/3dmodel.model',model3mf(parts)],
+  ['3D/3dmodel.model',model3mf(parts,title)],
  ]);
 }
 $('ins3mf').onclick=()=>{
@@ -187,7 +203,7 @@ export function insertSvg(){
  const cs=flatSection(), b=cs.bounds();
  const w=b.max[0]-b.min[0], h=b.max[1]-b.min[1];
  // Flip y back to SVG's downward axis and shift to the origin.
- const d=cs.toPolygons().map(poly=>'M'+poly.map(([x,y])=>
+ const d=cs.toPolygons().map(poly=>'M'+poly.map(q=>[q.x??q[0],q.y??q[1]]).map(([x,y])=>
   `${(x-b.min[0]).toFixed(3)},${(b.max[1]-y).toFixed(3)}`).join('L')+'Z').join('');
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${w.toFixed(3)}mm" height="${h.toFixed(3)}mm" viewBox="0 0 ${w.toFixed(3)} ${h.toFixed(3)}"><path d="${d}" fill="black" fill-rule="nonzero"/></svg>`;
  return {svg,w,h};
