@@ -4,7 +4,9 @@ A browser app for adding decals to scale model rocket STLs. You place SVGs, PNGs
 
 ## Running it
 
-The app uses JavaScript modules, so it has to be served over a local web server. Opening `index.html` directly won't work.
+**Online:** https://benny-lucier.github.io/Inlay-Tool/ (GitHub Pages, updates on every push to `main`).
+
+To run it locally: the app uses JavaScript modules, so it has to be served over a local web server. Opening `index.html` directly won't work.
 
 ```
 npx serve .
