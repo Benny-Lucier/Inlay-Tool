@@ -9,6 +9,7 @@ window.cutReady=true;
 const app=window.app, $=id=>document.getElementById(id);
 let original=null;
 addEventListener('modelchanged',()=>{original=null;}); // new, turned or rescaled model
+window.uncutGeometry=()=>original; // used when saving a project
 
 // Raw outline of a set of SVG shapes, in SVG units.
 function rawSection(shapes){
@@ -46,10 +47,38 @@ export function colourSections(){
  return app.colors.filter(c=>c.shapes.length).map(c=>({name:c.name,hex:c.hex,cs:placeSection(rawSection(c.shapes),full)}));
 }
 
+// Pocket depth = insert depth + glue allowance, so the insert sits flush on a glue layer.
+export const pocketDepth=()=>+$('depth').value+(+$('glue').value||0);
+
+// Wall left under the pocket: sample a 3x3 grid over the decal, cast inward through
+// the uncut model and measure wall thickness minus pocket depth. Returns the thinnest.
+function wallLeft(geom){
+ const mesh=new THREE.Mesh(geom,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+ const ray=new THREE.Raycaster(), depth=pocketDepth(), b=decalSection().bounds();
+ const cu=(b.min[0]+b.max[0])/2, cv=(b.min[1]+b.max[1])/2, w=b.max[0]-b.min[0], h=b.max[1]-b.min[1];
+ const hp=app.hitPoint, cyl=$('mode').value==='cyl';
+ const c=geom.boundingBox.getCenter(new THREE.Vector3());
+ const r=Math.hypot(hp.x-c.x,hp.y-c.y), a0=Math.atan2(hp.y-c.y,hp.x-c.x);
+ const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),(app.hitNormal||new THREE.Vector3(0,0,1)).clone().normalize());
+ let worst=Infinity;
+ for(const fu of [-0.35,0,0.35])for(const fv of [-0.35,0,0.35]){
+  const u=cu+fu*w, v=cv+fv*h;
+  let P,D;
+  if(cyl){const a=a0+u/r;P=new THREE.Vector3(c.x+r*Math.cos(a),c.y+r*Math.sin(a),hp.z+v);D=new THREE.Vector3(-Math.cos(a),-Math.sin(a),0);}
+  else{P=hp.clone().add(new THREE.Vector3(u,v,0).applyQuaternion(q));D=new THREE.Vector3(0,0,-1).applyQuaternion(q);}
+  ray.set(P.clone().addScaledVector(D,-0.5),D);
+  const hits=ray.intersectObject(mesh);
+  if(hits.length<2)continue;
+  const wall=hits[1].distance-hits[0].distance;
+  worst=Math.min(worst,wall-depth);
+ }
+ return worst;
+}
+
 // The solid that gets subtracted: outline + clearance, extruded to depth,
 // plus 1 mm above the surface so the cut opens cleanly.
 function pocketSolid(){
- const tol=+$('tol').value, depth=+$('depth').value, over=1;
+ const tol=+$('tol').value, depth=pocketDepth(), over=1;
  let p=Manifold.extrude(decalSection().offset(tol,'Round'),depth+over);
  const hp=app.hitPoint;
  if($('mode').value==='cyl'){
@@ -97,7 +126,13 @@ export function cutAll(){
   app.selectDecal(keep);
   const g=toGeometry(toManifold(original).subtract(Manifold.union(pockets)));
   app.model.geometry.dispose(); app.model.geometry=g;
-  app.status(`${placed.length} pocket(s) cut: ${$('depth').value} mm deep, ${$('tol').value} mm clearance per side.`);
+  // Warn where the pocket leaves too little wall behind it.
+  original.computeBoundingBox();
+  const minWall=+$('minWall').value||1, thin=[];
+  placed.forEach(i=>{app.selectDecal(i);const left=wallLeft(original);if(left<minWall)thin.push(`${app.decals[i].name}: ${left<=0?'cuts right through':left.toFixed(2)+' mm left'}`);});
+  app.selectDecal(keep);
+  app.status(`${placed.length} pocket(s) cut: ${pocketDepth().toFixed(2)} mm deep (incl. ${(+$('glue').value||0)} mm glue), ${$('tol').value} mm clearance per side.`
+   +(thin.length?`\nThin wall warning (under ${minWall} mm): ${thin.join('; ')}.`:''));
   return true;
  }catch(e){
   app.status('Cut failed: '+e.message+'\nThe STL is probably not watertight. Repair it (e.g. in your slicer) and try again.');

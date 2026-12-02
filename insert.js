@@ -130,7 +130,7 @@ $('insStl').onclick=()=>{
 // ---- 3MF: one object made of named parts, so the slicer can give each part a filament ----
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
-function zip(files){ // stored (uncompressed) zip
+export function zip(files){ // stored (uncompressed) zip
  const enc=new TextEncoder(),chunks=[],central=[];let off=0;
  for(const [name,data] of files){
   const nb=enc.encode(name),db=typeof data==='string'?enc.encode(data):data,crc=crc32(db);
@@ -166,27 +166,35 @@ function model3mf(parts){
 <object id="${parent}" name="Insert" type="model"><components>${comps}</components></object></resources>
 <build><item objectid="${parent}"/></build></model>`;
 }
-$('ins3mf').onclick=()=>{
- if(!app.svgShapes)return app.status('Load an SVG first.');
- const {parts,colours}=buildInsert();
- const files=[
+// A 3MF file (as a Blob) of named parts.
+export function insert3mf(parts){
+ return zip([
   ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>'],
   ['_rels/.rels','<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'],
   ['3D/3dmodel.model',model3mf(parts)],
- ];
- download(zip(files),'insert.3mf','model/3mf');
+ ]);
+}
+$('ins3mf').onclick=()=>{
+ if(!app.svgShapes)return app.status('Load an SVG first.');
+ const {parts,colours}=buildInsert();
+ download(insert3mf(parts),'insert.3mf','model/3mf');
  const thin=colours?thinReport(colours):[];
  app.status(`Insert 3MF: ${parts.map(p=>p.name).join(', ')}.\nIn Orca, load it as one object with multiple parts and give each part a filament.`+(thin.length?'\nThin detail: '+thin.join('; ')+'.':''));
 };
 
-$('insSvg').onclick=()=>{
- if(!app.svgShapes)return app.status('Load an SVG first.');
+// The flat insert outline as an SVG in true millimetres.
+export function insertSvg(){
  const cs=flatSection(), b=cs.bounds();
  const w=b.max[0]-b.min[0], h=b.max[1]-b.min[1];
  // Flip y back to SVG's downward axis and shift to the origin.
  const d=cs.toPolygons().map(poly=>'M'+poly.map(([x,y])=>
   `${(x-b.min[0]).toFixed(3)},${(b.max[1]-y).toFixed(3)}`).join('L')+'Z').join('');
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${w.toFixed(3)}mm" height="${h.toFixed(3)}mm" viewBox="0 0 ${w.toFixed(3)} ${h.toFixed(3)}"><path d="${d}" fill="black" fill-rule="nonzero"/></svg>`;
+ return {svg,w,h};
+}
+$('insSvg').onclick=()=>{
+ if(!app.svgShapes)return app.status('Load an SVG first.');
+ const {svg,w,h}=insertSvg();
  download(svg,'insert.svg','image/svg+xml');
  app.status(`Insert: ${w.toFixed(2)} x ${h.toFixed(2)} mm, ${$('thick').value} mm thick.`);
 };

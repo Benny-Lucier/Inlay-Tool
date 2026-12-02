@@ -26,7 +26,13 @@ You need an internet connection, because Three.js, Manifold, ImageTracer and ope
 | `mold.js` | Forming mold and optional top press |
 | `trace.js` | Traces PNGs and JPEGs into vector outlines, in one colour or several (one body per colour) |
 | `shapes.js` | Basic shapes and text from installed fonts or font files |
+| `coupon.js` | Test coupon: a plate with one pocket per clearance plus matching inserts |
+| `export.js` | Export all: every part for every decal in one zip |
 | `preview.js` | Preview tab: the cut model, inserts, frames, molds and presses laid out on the plate |
+
+## Before your first real print
+
+Print a **test coupon** (Cut & export → Pocket) to find the clearance that fits your printer and filament, then set **Clearance per side** to it. **Glue allowance** adds a little pocket depth so the insert sits flush on its glue layer, and you get a warning if a pocket leaves less wall than **Warn if wall left under**.
 
 ## Workflow
 
@@ -36,7 +42,8 @@ You need an internet connection, because Three.js, Manifold, ImageTracer and ope
 4. **Place**: double-click on the model. Snapping, the angle and height fields, and rotation set the exact position.
 5. **Cut pocket** cuts every placed decal, then **Download STL**.
 6. For each decal, download the insert, then the mold and press. For a colour decal use **Insert 3MF**: each colour is its own part, so you can give each a filament in Orca.
-7. Print every part at 100% in your slicer; the print scale is already applied, so clearances and thicknesses are real printed millimetres.
+7. **Export all** downloads every part for every decal as one zip. **Save project** keeps the model, settings and decals in a JSON file to reopen later.
+8. Print every part at 100% in your slicer; the print scale is already applied, so clearances and thicknesses are real printed millimetres.
 
 Mouse controls: left-drag rotates the view, scroll zooms and right-drag pans. Double-click picks points on the model.
 
