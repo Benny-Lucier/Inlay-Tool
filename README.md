@@ -18,6 +18,19 @@ Then open the address it prints (e.g. http://localhost:8000) in Chrome or Edge. 
 
 You need an internet connection, because Three.js, Manifold, ImageTracer and opentype.js load from a CDN.
 
+### Android app
+
+`android/build.sh` builds `android/build/InlayTool.apk`, which is the same app in a WebView with its libraries bundled, so it works offline. It needs Android 7.0 or newer. To install it, copy the APK to the phone and open it (allow installs from that app when asked). Opening files uses the system file picker, and every export opens a **Save as** dialog. Listing installed fonts doesn't work on Android, so load a .ttf/.otf file instead.
+
+To build it on Ubuntu or Debian:
+
+```
+sudo apt-get install default-jdk npm aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
+android/build.sh
+```
+
+The first build creates `android/release.keystore` (git ignores it). Keep it: Android only installs an update over an existing install if it is signed with the same key.
+
 ## Files
 
 | File | What it does |
